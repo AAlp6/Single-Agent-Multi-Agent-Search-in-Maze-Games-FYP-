@@ -1,3 +1,7 @@
+# Week 4 (Beginning 13/10/2025)
+- Writing code for first deliverable (simple GUI for the maze environment).
+- Researching which algorithms would work best with generation for mazes.
+
 # Week 3 (Beginning 06/10/2025)
 - Completed the project plan.
 - Continuing reading material about AI, agents, and algorithms.
