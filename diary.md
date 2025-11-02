@@ -1,3 +1,6 @@
+# Week 6 (Beginning 27/10/2025)
+- Finished first deliverable
+
 # Week 5 (Beginning 20/10/2025)
 - Continued writing code for first deliverable:
     - Wrote a function to (procedurally) generate a maze using Depth-First-Search (DFS).
