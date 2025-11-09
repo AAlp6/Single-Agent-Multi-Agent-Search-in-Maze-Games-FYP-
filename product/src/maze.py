@@ -1,24 +1,25 @@
 import pygame, random
+from typing import List, Tuple
 
 class Maze:
-    def __init__(self, screen, rows, cols, cell_size):        
-        self.screen = screen
-        self.rows = rows
-        self.cols = cols
-        self.cell_size = cell_size
+    def __init__(self, screen: pygame.Surface, rows: int, cols: int, cell_size: int) -> None:        
+        self.screen: pygame.Surface = screen
+        self.rows: int = rows
+        self.cols: int = cols
+        self.cell_size: int = cell_size
         # 1 = wall, 0 = empty/path
-        self.grid = [[1 for _ in range(rows)] for _ in range(cols)]
+        self.grid: List[List[int]] = [[1 for _ in range(rows)] for _ in range(cols)]
                         
-    def draw(self):
+    def draw(self) -> None:
         for row in range(self.rows):
             for col in range(self.cols):
-                colour = (0, 0, 0) if self.grid[row][col] == 1 else (255, 255, 255)
+                colour: Tuple[int, int, int] = (0, 0, 0) if self.grid[row][col] == 1 else (255, 255, 255)
                 pygame.draw.rect(self.screen, colour, (row * self.cell_size, col * self.cell_size, self.cell_size, self.cell_size))
                         
-    def generate(self, row, col):
+    def generate(self, row: int, col: int) -> None:
         # Mark starting point as free  
-        self.grid[row][col] =  0
-        vectors = [(1, 0), (-1, 0), (0, 1), (0, -1)]
+        self.grid[row][col] = 0
+        vectors: List[Tuple[int, int]] = [(1, 0), (-1, 0), (0, 1), (0, -1)]
         random.shuffle(vectors)
         
         for x_dir, y_dir in vectors:
@@ -30,4 +31,4 @@ class Maze:
                 # Mark cell (between the current and next cell) as free and add to the path
                 self.grid[row + x_dir][col + y_dir] = 0            
                 self.generate(next_row, next_col)
-        self.draw()
+                        
