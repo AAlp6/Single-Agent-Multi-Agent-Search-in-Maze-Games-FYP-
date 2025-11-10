@@ -1,8 +1,13 @@
+# Week 7 (Beginning 03/11/2025)
+- Wrote code for second early deliverable (implementing single agent and simple navigation)
+
 # Week 6 (Beginning 27/10/2025)
-- Finished first deliverable
+- Finished first early deliverable
+    - Added scenes to navigate between the menu and the maze itself.
+    - Refactored the code to use OOP approach and added type hints.
 
 # Week 5 (Beginning 20/10/2025)
-- Continued writing code for first deliverable:
+- Continued writing code for first early deliverable:
     - Wrote a function to (procedurally) generate a maze using Depth-First-Search (DFS).
         - Was initially going to use a set of three predefined mazes (small, medium, and large)
         - Discovered that procedurally generated mazes (with the addition of seeds) would allow for much more varied results in my experiments.
@@ -13,7 +18,7 @@
         - Another **problem** was managing the scope/accessibility of the maze grid.
 
 # Week 4 (Beginning 13/10/2025)
-- Wrote code for first deliverable (simple GUI for the maze environment).
+- Wrote code for first early deliverable (simple GUI for the maze environment).
     - Worked on function to create a simple maze.
 - Researched which algorithms would work best with generation for mazes.
 
