@@ -1,5 +1,11 @@
+# Week 8 (Beginning 10/11/2025)
+- Continued working on second early deliverable:
+    - Wrote class and functionality for an agent
+    - Wrote class and functionality for a collectible
+    - Wrote functionality to implement a DFS search to a collectible
+
 # Week 7 (Beginning 03/11/2025)
-- Wrote code for second early deliverable (implementing single agent and simple navigation)
+- Wrote code for second early deliverable (implementing single agent and simple navigation)   
 
 # Week 6 (Beginning 27/10/2025)
 - Finished first early deliverable
