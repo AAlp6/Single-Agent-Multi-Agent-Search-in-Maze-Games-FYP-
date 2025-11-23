@@ -1,3 +1,8 @@
+# Week 9 (Beginning 17/11/2025)
+- Finishing with second early deliverable:
+    - Fixing problem where the agent was passing through walls and appeared to be following a different maze structure to the one drawn
+    
+
 # Week 8 (Beginning 10/11/2025)
 - Continued working on second early deliverable:
     - Wrote class and functionality for an agent
