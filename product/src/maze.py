@@ -13,25 +13,8 @@ class Maze:
         # 1 = wall, 0 = empty/path
         self.grid: List[List[int]] = [[1 for _ in range(rows)] for _ in range(cols)]
 
-    def draw(self) -> None:
-        for row in range(self.rows):
-            for col in range(self.cols):
-                color: Tuple[int, int, int] = (
-                    (0, 0, 0) if self.grid[row][col] == 1 else (255, 255, 255)
-                )
-
-                pygame.draw.rect(
-                    self.screen,
-                    color,
-                    pygame.Rect(
-                        row * self.cell_size,
-                        col * self.cell_size,
-                        self.cell_size,
-                        self.cell_size,
-                    ),
-                )
-
     def generate(self, row: int, col: int) -> None:
+        """Generates a maze using DFS"""
         # Mark starting point as free
         self.grid[row][col] = 0
         vectors: List[Tuple[int, int]] = [(1, 0), (-1, 0), (0, 1), (0, -1)]
@@ -50,3 +33,19 @@ class Maze:
                 # Mark cell (between the current and next cell) as free and add to the path
                 self.grid[row + x_dir][col + y_dir] = 0
                 self.generate(next_row, next_col)
+
+    def draw(self, surface):
+        """Draws the maze: black squares = walls, white = empty/path"""
+        for row in range(self.rows):
+            for col in range(self.cols):
+                color = (0, 0, 0) if self.grid[row][col] == 1 else (255, 255, 255)
+                pygame.draw.rect(
+                    surface,
+                    color,
+                    pygame.Rect(
+                        col * self.cell_size,
+                        row * self.cell_size,
+                        self.cell_size,
+                        self.cell_size,
+                    ),
+                )

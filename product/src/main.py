@@ -14,8 +14,9 @@ FPS: int = 30
 FONT: pygame.font.Font = pygame.font.SysFont("Arial", 40)
 
 
-# Base/parent class for scenes
 class Scene(ABC):
+    """Base/parent class for scenes"""
+
     @abstractmethod
     def run(self) -> None:
         pass
@@ -26,10 +27,13 @@ class Scene(ABC):
 
 
 class SceneManager:
+    """Used to switch between scenes and run their events"""
+
     def __init__(self, initial_scene: Scene) -> None:
         self.current_scene = initial_scene
 
     def set_scene(self, new_scene: Scene) -> None:
+        """Switches the current scene to the new one"""
         self.current_scene = new_scene
 
     def run(self) -> None:
@@ -47,6 +51,8 @@ class SceneManager:
 
 
 class Button:
+    """Clickable button which runs a given process"""
+
     def __init__(
         self,
         x: int,
@@ -63,6 +69,8 @@ class Button:
         self.already_pressed = False
 
     def process(self, screen: pygame.Surface) -> None:
+        """Runs a process exactly once upon click"""
+
         mouse_pos = pygame.mouse.get_pos()
         click = pygame.mouse.get_pressed()[0]
 
@@ -89,6 +97,8 @@ class Button:
 
 
 class Menu(Scene):
+    """Scene which allows user to control simulation variables"""
+
     def __init__(self, screen: pygame.Surface, manager: "SceneManager") -> None:
         self.screen = screen
         self.manager = manager
@@ -102,8 +112,8 @@ class Menu(Scene):
             ),
         ]
 
-    # Generate a maze and switch to the maze scene
     def create_maze(self, rows: int, cols: int, cell_size: int) -> None:
+        """Generates a maze and switches to the maze scene"""
         maze = Maze(self.screen, rows, cols, cell_size)
         maze.generate(1, 1)
         self.manager.set_scene(Simulator(self.screen, self.manager, maze))
@@ -118,6 +128,8 @@ class Menu(Scene):
 
 
 class Simulator(Scene):
+    """Scene which contains the maze and runs the simulation (i.e. Agent's search)"""
+
     def __init__(
         self,
         screen: pygame.Surface,
@@ -130,14 +142,16 @@ class Simulator(Scene):
         self.maze = maze
 
         self.maze_surface = pygame.Surface(screen.get_size())
+        self.maze_surface.fill((0, 0, 0))
+        self.maze.draw(self.maze_surface)
+
         self.collectible = Collectible(maze, pos=collectible_pos)
         self.agent = Agent(self.maze, start=(1, 1))
 
     def run(self) -> None:
-        self.screen.fill((0, 0, 0))
-        self.maze.draw()
+        self.screen.blit(self.maze_surface, (0, 0))
         self.collectible.draw(self.screen)
-        self.agent.DFS_step(self.collectible)
+        self.agent.dfs_step(self.collectible)
         self.agent.draw(self.screen)
 
         # exit when collected
@@ -155,9 +169,19 @@ class Simulator(Scene):
         pass
 
 
-# Entry Point
 def main() -> None:
-    manager = SceneManager(None)
+    """Entry Point"""
+
+    class EmptyScene(Scene):
+        """Dummy scene"""
+
+        def run(self) -> None:
+            pass
+
+        def update(self) -> None:
+            pass
+
+    manager = SceneManager(EmptyScene())
     menu = Menu(SCREEN, manager)
     manager.set_scene(menu)
     manager.run()

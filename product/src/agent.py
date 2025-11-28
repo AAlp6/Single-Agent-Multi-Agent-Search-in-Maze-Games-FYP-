@@ -20,6 +20,8 @@ class Agent:
         self.radius = self.cell // 2 - 2  # small padding inside the cell
 
     def get_neighbours(self, row: int, col: int):
+        """Returns neighbours that are two cells away"""
+
         vectors: List[Tuple[int, int]] = [(1, 0), (-1, 0), (0, 1), (0, -1)]
         for x_dir, y_dir in vectors:
             next_row, next_col = row + x_dir, col + y_dir
@@ -33,7 +35,9 @@ class Agent:
     def has_reached(self, collectible: Collectible):
         return self.pos == collectible.pos
 
-    def DFS_step(self, collectible):
+    def dfs_step(self, collectible):
+        """Performs one DFS step"""
+
         self.frame_counter += 1
         if self.frame_counter < self.step_delay:
             return
