@@ -1,11 +1,10 @@
-import pygame, sys, random
+import pygame, sys
 from typing import Callable, List, Optional, Tuple
 from abc import ABC, abstractmethod
 from maze import Maze
-from agent import Agent, DFSState
+from agent import Agent, DFSState, BFSState
 from collectible import Collectible
 
-# random.seed(50)
 pygame.init()
 WIDTH, HEIGHT = 1000, 750
 SCREEN: pygame.Surface = pygame.display.set_mode((WIDTH, HEIGHT))
@@ -109,7 +108,7 @@ class Menu(Scene):
 
     def create_maze(self, rows: int, cols: int, cell_size: int) -> None:
         """Generates a maze and switches to the maze scene"""
-        maze = Maze(self.screen, rows, cols, cell_size)
+        maze = Maze(self.screen, rows, cols, cell_size, 50)
         maze.generate(1, 1)
         self.manager.set_scene(Simulator(self.screen, self.manager, maze))
 

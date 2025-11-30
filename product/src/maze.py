@@ -1,17 +1,19 @@
 import pygame, random
-from typing import List, Tuple
+from typing import List, Optional, Tuple
 
 
 class Maze:
     def __init__(
-        self, screen: pygame.Surface, rows: int, cols: int, cell_size: int
+        self, screen: pygame.Surface, rows: int, cols: int, cell_size: int, seed: Optional[int] = None
     ) -> None:
         self.screen: pygame.Surface = screen
         self.rows: int = rows
         self.cols: int = cols
         self.cell_size: int = cell_size
         # 1 = wall, 0 = empty/path
-        self.grid: List[List[int]] = [[1 for _ in range(rows)] for _ in range(cols)]
+        self.grid: List[List[int]] = [[1 for _ in range(rows)] for _ in range(cols)] 
+        self.seed = random.seed(seed) # Seed
+
 
     def generate(self, row: int, col: int) -> None:
         """Generates a maze using DFS"""
