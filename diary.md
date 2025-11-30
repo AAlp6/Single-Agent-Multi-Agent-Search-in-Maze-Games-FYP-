@@ -1,3 +1,12 @@
+# Week 10 (Beginning 24/11/2025)
+- Finished DFS for second early deliverable
+- Refactored Agent to use states (state design pattern) for each type of search
+- Wrote code for the BFS search, needed to consider how to implement it:
+    - Should the agent discover multiple paths at once (i.e. move down multiple branches)? - For now I've chosen that it can only discover one path. 
+    - Should the agent compute the path before moving, or should it discover the path as it navigates? - For now I've chosen the latter.
+    - Should the agent's vision be dependant on orientation (e.g. can only see the wall in front of it)? - For now, I've left the agent operating without orientation.
+- Although working, the BFS currently searches the maze like a DFS search.
+
 # Week 9 (Beginning 17/11/2025)
 - Finishing with second early deliverable:
     - Fixing problem where the agent was passing through walls and appeared to be following a different maze structure to the one drawn
