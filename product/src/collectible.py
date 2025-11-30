@@ -4,7 +4,7 @@ from typing import Optional, Tuple
 
 
 class Collectible:
-    def __init__(self, maze, pos: Optional[Tuple[int, int]] = None):
+    def __init__(self, maze, pos: Optional[Tuple[int, int]] = None) -> None:
         self.maze = maze
         self.cell = maze.cell_size
         self.collected = False
