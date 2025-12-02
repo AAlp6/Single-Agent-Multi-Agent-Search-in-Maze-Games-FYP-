@@ -1,11 +1,10 @@
-import pygame, sys, random
+import pygame, sys
 from typing import Callable, List, Optional, Tuple
 from abc import ABC, abstractmethod
 from maze import Maze
-from agent import Agent
+from agent import Agent, DFSState, BFSState
 from collectible import Collectible
 
-# random.seed(50)
 pygame.init()
 WIDTH, HEIGHT = 1000, 750
 SCREEN: pygame.Surface = pygame.display.set_mode((WIDTH, HEIGHT))
@@ -15,14 +14,11 @@ FONT: pygame.font.Font = pygame.font.SysFont("Arial", 40)
 
 
 class Scene(ABC):
-    """Base/parent class for scenes"""
+    """Abstract base class for scenes"""
 
     @abstractmethod
     def run(self) -> None:
-        pass
-
-    @abstractmethod
-    def update(self) -> None:
+        """Process the scene's events"""
         pass
 
 
@@ -45,13 +41,12 @@ class SceneManager:
                     sys.exit()
 
             self.current_scene.run()
-            self.current_scene.update()
             pygame.display.flip()
             CLOCK.tick(FPS)
 
 
 class Button:
-    """Clickable button which runs a given process"""
+    """Clickable button which can run a given process"""
 
     def __init__(
         self,
@@ -82,7 +77,6 @@ class Button:
                 self.already_pressed = True
                 if self.onclick:
                     self.onclick()
-
                 self.already_pressed = False
 
         pygame.draw.rect(screen, color, self.rect)
@@ -123,9 +117,6 @@ class Menu(Scene):
         for button in self.buttons:
             button.process(self.screen)
 
-    def update(self) -> None:
-        pass
-
 
 class Simulator(Scene):
     """Scene which contains the maze and runs the simulation (i.e. Agent's search)"""
@@ -142,16 +133,17 @@ class Simulator(Scene):
         self.maze = maze
 
         self.maze_surface = pygame.Surface(screen.get_size())
-        self.maze_surface.fill((0, 0, 0))
+        self.maze_surface.fill((50, 50, 50))
         self.maze.draw(self.maze_surface)
 
         self.collectible = Collectible(maze, pos=collectible_pos)
         self.agent = Agent(self.maze, start=(1, 1))
+        self.agent.set_state(BFSState(self.agent))
 
     def run(self) -> None:
         self.screen.blit(self.maze_surface, (0, 0))
         self.collectible.draw(self.screen)
-        self.agent.dfs_step(self.collectible)
+        self.agent.state.run(self.collectible)
         self.agent.draw(self.screen)
 
         # exit when collected
@@ -165,9 +157,6 @@ class Simulator(Scene):
             # Return to menu
             self.manager.set_scene(Menu(self.screen, self.manager))
 
-    def update(self) -> None:
-        pass
-
 
 def main() -> None:
     """Entry Point"""
@@ -176,9 +165,6 @@ def main() -> None:
         """Dummy scene"""
 
         def run(self) -> None:
-            pass
-
-        def update(self) -> None:
             pass
 
     manager = SceneManager(EmptyScene())
