@@ -108,7 +108,7 @@ class Menu(Scene):
 
     def create_maze(self, rows: int, cols: int, cell_size: int) -> None:
         """Generates a maze and switches to the maze scene"""
-        maze = Maze(self.screen, rows, cols, cell_size, 50)
+        maze = Maze(self.screen, rows, cols, cell_size)
         maze.generate(1, 1)
         self.manager.set_scene(Simulator(self.screen, self.manager, maze))
 
@@ -138,7 +138,7 @@ class Simulator(Scene):
 
         self.collectible = Collectible(maze, pos=collectible_pos)
         self.agent = Agent(self.maze, start=(1, 1))
-        self.agent.set_state(DFSState(self.agent))
+        self.agent.set_state(BFSState(self.agent))
 
     def run(self) -> None:
         self.screen.blit(self.maze_surface, (0, 0))
