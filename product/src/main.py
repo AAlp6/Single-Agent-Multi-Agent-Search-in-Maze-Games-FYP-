@@ -97,19 +97,24 @@ class Menu(Scene):
         self.screen = screen
         self.manager = manager
         self.buttons: List[Button] = [
-            Button(50, 50, 200, 60, "Small Maze", lambda: self.create_maze(15, 15, 30)),
             Button(
-                300, 50, 200, 60, "Medium Maze", lambda: self.create_maze(25, 25, 25)
+                50, 50, 200, 60, "Small Maze", lambda: self.create_maze(15, 15, 30, 3)
             ),
             Button(
-                550, 50, 200, 60, "Large Maze", lambda: self.create_maze(35, 35, 20)
+                300, 50, 200, 60, "Medium Maze", lambda: self.create_maze(25, 25, 25, 5)
+            ),
+            Button(
+                550, 50, 200, 60, "Large Maze", lambda: self.create_maze(35, 35, 20, 10)
             ),
         ]
 
-    def create_maze(self, rows: int, cols: int, cell_size: int) -> None:
+    def create_maze(
+        self, rows: int, cols: int, cell_size: int, walls_to_remove: int
+    ) -> None:
         """Generates a maze and switches to the maze scene"""
         maze = Maze(self.screen, rows, cols, cell_size)
         maze.generate(1, 1)
+        maze.remove_walls(walls_to_remove)
         self.manager.set_scene(Simulator(self.screen, self.manager, maze))
 
     def run(self) -> None:
