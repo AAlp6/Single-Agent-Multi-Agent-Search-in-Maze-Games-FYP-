@@ -17,6 +17,10 @@ class Maze:
         self.cell_size: int = cell_size
         # 1 = wall, 0 = empty/path
         self.grid: List[List[int]] = [[1 for _ in range(rows)] for _ in range(cols)]
+        # Contains the cost of each (free) cell in the grid
+        self.cell_costs: List[List[int]] = [
+            [1 for _ in range(cols)] for _ in range(rows)
+        ]
         self.seed = random.seed(seed)  # Set seed if provided
 
     def generate(self, row: int, col: int) -> None:
@@ -42,28 +46,51 @@ class Maze:
 
     def remove_walls(self, n: int) -> None:
         """Randomly removes a number of walls to create more passages/loops"""
-        attempts = 0
-        removed = 0
+        walls = [
+            (row, col)
+            for row in range(1, self.rows - 2)
+            for col in range(1, self.cols - 2)
+            if self.grid[row][col] == 1
+        ]
 
-        # Maximum number of attempts in case invalid positions are picked
-        max_attempts = n * 10
+        random.shuffle(walls)
 
-        while removed < n and attempts < max_attempts:
-            attempts += 1
+        for row, col in walls[:n]:
+            self.grid[row][col] = 0
 
-            # Pick random cell inside the grid boundaries
-            row = random.randint(1, self.rows - 2)  
-            col = random.randint(1, self.cols - 2)
+    def add_cell_costs(
+        self,
+        slow_cells: int = 20,
+        v_slow_cells: int = 10,
+        slow_cost: int = 5,
+        v_slow_cost: int = 15,
+    ) -> None:
+        """Assigns cell costs to randomly chosen free cells."""
+        free_cells = [
+            (row, col)
+            for row in range(1, self.rows - 1)
+            for col in range(1, self.cols - 1)
+            if self.grid[row][col] == 0
+        ]
 
-            if self.grid[row][col] == 1:
-                self.grid[row][col] = 0
-                removed += 1
+        random.shuffle(free_cells)
+
+        for r, c in free_cells[:slow_cells]:
+            self.cell_costs[r][c] = slow_cost
+
+        for r, c in free_cells[slow_cells : slow_cells + v_slow_cells]:
+            self.cell_costs[r][c] = v_slow_cost
 
     def draw(self, surface):
         """Draws the maze: black squares = walls, white = empty/path"""
         for row in range(self.rows):
             for col in range(self.cols):
+                # White for path/free cells, black for walls
                 color = (0, 0, 0) if self.grid[row][col] == 1 else (255, 255, 255)
+
+                # Shade cells based on cost, higher cost = more saturated colour
+                if self.cell_costs[row][col] > 1:
+                    color = (200, 200 - min(150, self.cell_costs[row][col] * 10), 200)
                 pygame.draw.rect(
                     surface,
                     color,

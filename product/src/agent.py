@@ -29,7 +29,7 @@ class Agent:
 
         # Visual settings
         self.cell = maze.cell_size
-        self.color = (255, 50, 50)
+        self.color = (50, 50, 200)
         self.radius = self.cell // 2 - 2  # small padding inside the cell
 
     def set_state(self, new_state: AgentState):

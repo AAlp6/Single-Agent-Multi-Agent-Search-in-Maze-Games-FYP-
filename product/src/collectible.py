@@ -14,7 +14,7 @@ class Collectible:
 
         self.pos: Tuple[int, int] = pos
 
-        self.color = (0, 255, 0)
+        self.color = (50, 200, 50)
 
     def is_valid_position(self, pos: Tuple[int, int]) -> bool:
         """Returns true if the position is within the maze boundaries and is not a wall"""
