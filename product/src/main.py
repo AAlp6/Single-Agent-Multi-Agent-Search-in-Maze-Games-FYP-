@@ -2,7 +2,7 @@ import pygame, sys
 from typing import Callable, List, Optional, Tuple
 from abc import ABC, abstractmethod
 from maze import Maze
-from agent import Agent, DFSState, BFSState
+from agent import Agent, DFSState, BFSState, UCSState
 from collectible import Collectible
 
 pygame.init()
@@ -133,7 +133,7 @@ class Menu(Scene):
         v_slow_cells: int,
     ) -> None:
         """Generates a maze and switches to the maze scene"""
-        maze = Maze(self.screen, rows, cols, cell_size)
+        maze = Maze(self.screen, rows, cols, cell_size, 50)
         maze.generate(1, 1)
         maze.remove_walls(walls_to_remove)
         maze.add_cell_costs(slow_cells, v_slow_cells)
@@ -165,7 +165,7 @@ class Simulator(Scene):
 
         self.collectible = Collectible(maze, pos=collectible_pos)
         self.agent = Agent(self.maze, start=(1, 1))
-        self.agent.set_state(BFSState(self.agent))
+        self.agent.set_state(UCSState(self.agent))
 
     def run(self) -> None:
         self.screen.blit(self.maze_surface, (0, 0))

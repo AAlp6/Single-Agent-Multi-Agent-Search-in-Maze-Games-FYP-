@@ -1,5 +1,6 @@
-from collections import deque
 import pygame
+import heapq
+from collections import deque
 from collectible import Collectible
 from typing import Dict, Generator, List, Optional, Tuple, Set
 from abc import ABC, abstractmethod
@@ -14,6 +15,63 @@ class AgentState(ABC):
     @abstractmethod
     def run(self, collectible: "Collectible") -> None:
         pass
+
+
+class PathfindingState(AgentState):
+    """Shared functionality of BFS and UCS states"""
+
+    def __init__(self, agent: "Agent"):
+        super().__init__(agent)
+        # Stores the parent nodes which discover (adjacent) child nodes
+        self.parent: Dict[Tuple[int, int], Optional[Tuple[int, int]]] = {
+            self.agent.pos: None
+        }
+        self.path: List[Tuple[int, int]] = []  # Stores the cells belonging to the path
+        self.path_index: int = 0
+
+    @abstractmethod
+    def expand_node(self, goal: Tuple[int, int]) -> None:
+        pass
+
+    def run(self, collectible: "Collectible") -> None:
+        if self.agent.has_reached(collectible):
+            collectible.collected = True
+            return
+
+        # Walk down existing path
+        if self.path and self.path_index < len(self.path):
+            self.step()
+            return
+
+        self.expand_node(collectible.pos)
+
+    def step(self) -> None:
+        """Move the agent one position down the path"""
+        # Animation pacing
+        self.agent.frame_counter += 1
+        if self.agent.frame_counter < self.agent.step_delay:
+            return
+        self.agent.frame_counter = 0
+
+        if self.path_index >= len(self.path):
+            return
+
+        self.agent.pos = self.path[self.path_index]
+        self.path_index += 1
+
+    def construct_path(self, end: Tuple[int, int]) -> None:
+        """Creates the most optimal path which was found"""
+        path: List[Tuple[int, int]] = []
+        current: Optional[Tuple[int, int]] = end
+
+        while current is not None:
+            path.append(current)
+            current = self.parent.get(current)
+
+        path.reverse()  # Reverse the path created so it starts from the agent's location
+
+        self.path = path
+        self.path_index = 0
 
 
 class Agent:
@@ -71,7 +129,7 @@ class IdleState(AgentState):
 
 
 class DFSState(AgentState):
-    """DFS search state"""
+    """Depth-first search state"""
 
     def __init__(self, agent: "Agent"):
         super().__init__(agent)
@@ -112,43 +170,13 @@ class DFSState(AgentState):
                 self.agent.pos = self.stack[-1]
 
 
-class BFSState(AgentState):
+class BFSState(PathfindingState):
+    """Breadth-first search state"""
+
     def __init__(self, agent: "Agent"):
         super().__init__(agent)
         self.queue: deque[Tuple[int, int]] = deque([self.agent.pos])
-        # Stores the parent nodes which discover (adjacent) child nodes
-        self.parent: Dict[Tuple[int, int], Optional[Tuple[int, int]]] = {
-            self.agent.pos: None
-        }
         self.visited: Set[Tuple[int, int]] = set({self.agent.pos})
-        self.path: List[Tuple[int, int]] = []
-        self.path_index: int = 0
-
-    def run(self, collectible: "Collectible") -> None:
-        if self.agent.has_reached(collectible):
-            collectible.collected = True
-            return
-
-        # Walk down existing path
-        if self.path and self.path_index < len(self.path):
-            self.step()
-            return
-
-        self.expand_node(collectible.pos)
-
-    def step(self) -> None:
-        """Move the agent one position down the path"""
-        # Animation pacing
-        self.agent.frame_counter += 1
-        if self.agent.frame_counter < self.agent.step_delay:
-            return
-        self.agent.frame_counter = 0
-
-        if self.path_index >= len(self.path):
-            return
-
-        self.agent.pos = self.path[self.path_index]
-        self.path_index += 1
 
     def expand_node(self, goal: Tuple[int, int]) -> None:
         """Performs the node expansion step"""
@@ -166,16 +194,40 @@ class BFSState(AgentState):
                 self.construct_path(n)
                 return
 
-    def construct_path(self, end: Tuple[int, int]) -> None:
-        """Creates the shortest path which was found"""
-        path: List[Tuple[int, int]] = []
-        current: Optional[Tuple[int, int]] = end
 
-        while current is not None:
-            path.append(current)
-            current = self.parent.get(current)
+class UCSState(PathfindingState):
+    """Uniform-cost search state"""
 
-        path.reverse()  # Reverse the path created so it starts from the agent's location
+    def __init__(self, agent: "Agent"):
+        super().__init__(agent)
+        # Priority queue for UCS: (total_cost, position)
+        self.prio_queue: List[Tuple[int, Tuple[int, int]]] = []
+        heapq.heappush(self.prio_queue, (0, self.agent.pos))
 
-        self.path = path
-        self.path_index = 0
+        # Maps each node to its cumulative path cost
+        self.total_cost: Dict[Tuple[int, int], int] = {self.agent.pos: 0}
+
+    def movement_cost(self, pos: Tuple[int, int]) -> int:
+        """Return the cost associated with the cell"""
+        row, col = pos
+        return self.agent.maze.cell_costs[row][col]
+
+    def expand_node(self, goal: Tuple[int, int]) -> None:
+        """Performs the node expansion step"""
+        if not self.prio_queue:
+            return  # No path found
+
+        cost, current = heapq.heappop(self.prio_queue)
+
+        if current == goal:
+            self.construct_path(current)
+            return
+
+        for n in self.agent.get_neighbours(*current):
+            new_cost = cost + self.movement_cost(n)
+
+            # Check if the path to the neighbor is better than any previously found
+            if n not in self.total_cost or new_cost < self.total_cost[n]:
+                self.total_cost[n] = new_cost
+                self.parent[n] = current
+                heapq.heappush(self.prio_queue, (new_cost, n))
