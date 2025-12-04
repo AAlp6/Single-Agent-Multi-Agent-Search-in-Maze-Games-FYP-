@@ -73,6 +73,9 @@ class PathfindingState(AgentState):
         self.path = path
         self.path_index = 0
 
+        # Set final path for drawing
+        self.agent.maze.final_path = set(path)
+
 
 class Agent:
     """Search agent which inhabits the maze"""
@@ -182,6 +185,8 @@ class BFSState(PathfindingState):
         """Performs the node expansion step"""
         current = self.queue.popleft()
 
+        self.agent.maze.visited.add(current)  # Mark visited for drawing
+
         for n in self.agent.get_neighbours(*current):
             if n in self.visited:
                 continue
@@ -218,6 +223,8 @@ class UCSState(PathfindingState):
             return  # No path found
 
         cost, current = heapq.heappop(self.prio_queue)
+
+        self.agent.maze.visited.add(current)  # Mark visited for drawing
 
         if current == goal:
             self.construct_path(current)

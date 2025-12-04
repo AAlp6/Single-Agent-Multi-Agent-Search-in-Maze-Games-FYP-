@@ -22,6 +22,8 @@ class Maze:
             [1 for _ in range(cols)] for _ in range(rows)
         ]
         self.seed = random.seed(seed)  # Set seed if provided
+        self.visited = set()  # cells visited/expanded
+        self.final_path = set()  # final path constructed
 
     def generate(self, row: int, col: int) -> None:
         """Generates a maze using DFS"""
@@ -81,6 +83,14 @@ class Maze:
         for r, c in free_cells[slow_cells : slow_cells + v_slow_cells]:
             self.cell_costs[r][c] = v_slow_cost
 
+    def tint_color(self, base, tint, alpha):
+        """Tint the colour of the cell"""
+        return (
+            int(base[0] * (1 - alpha) + tint[0] * alpha),
+            int(base[1] * (1 - alpha) + tint[1] * alpha),
+            int(base[2] * (1 - alpha) + tint[2] * alpha),
+        )
+
     def draw(self, surface):
         """Draws the maze: black squares = walls, white = empty/path"""
         for row in range(self.rows):
@@ -91,6 +101,15 @@ class Maze:
                 # Shade cells based on cost, higher cost = more saturated colour
                 if self.cell_costs[row][col] > 1:
                     color = (200, 200 - min(150, self.cell_costs[row][col] * 10), 200)
+
+                # Shade visited cells (expanded nodes)
+                if (row, col) in self.visited:
+                    color = self.tint_color(color, (100, 150, 255), 0.6)
+
+                # Shade final path
+                if (row, col) in self.final_path:
+                    color = self.tint_color(color, (100, 255, 100), 0.6)
+
                 pygame.draw.rect(
                     surface,
                     color,
