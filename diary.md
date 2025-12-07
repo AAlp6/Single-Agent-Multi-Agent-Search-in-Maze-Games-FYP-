@@ -1,5 +1,19 @@
+# Week 11 (Beginning 01/12/2025)
+- Third meeting with supervisor.
+- Changed BFS, originally planned for it to work spontaneously (the agent moves as it computes a path, no sitting). BFS now computes the shortest path _prior_ to movement.
+- Completed third early deliverable (Uniform-cost search):
+    - The problem with the 'perfect mazes' (mazes with no loops) was that since there were no rejoining branches, there would be only one solution to reach each collectible. 
+        Because there were no alternative paths, each search would effectively result in the same paths. In UCS this would become a 
+        problem because there wouldn't be any strategic movement arising from cost decisons as no alternative paths exist. 
+
+        Since there were no loops, this would also affect multi-agent scenarios later on because behaviour is restricted by the maze (e.g. player agent attempting to avoid opponents (strategic avoidance) would be almost impossible since there are no alternative routes or loops to detour).
+        - Solved the problem by creating a function to randomly remove walls to create more branches and loops in the maze.
+    - Chose to use cells with different costs to implement UCS planning, e.g. some cells are 'slower' and have a higher cost:
+        - Randomly assign different costs to free/path cells: slow, and very slow.
+    - Added functionality to visualise the agents planning the path (shade the visited cells and the final path).     
+
 # Week 10 (Beginning 24/11/2025)
-- Finished DFS for second early deliverable
+- Finished DFS for second early deliverable.
 - Refactored Agent to use states (state design pattern) for each type of search
 - Wrote code for the BFS search, needed to consider how to implement it:
     - Should the agent discover multiple paths at once (i.e. move down multiple branches)? - For now I've chosen that it can only discover one path. 
@@ -8,21 +22,19 @@
 - Although working, the BFS currently searches the maze like a DFS search.
 
 # Week 9 (Beginning 17/11/2025)
-- Finishing with second early deliverable:
-    - Fixing problem where the agent was passing through walls and appeared to be following a different maze structure to the one drawn
-    
-
-# Week 8 (Beginning 10/11/2025)
 - Continued working on second early deliverable:
-    - Wrote class and functionality for an agent
-    - Wrote class and functionality for a collectible
-    - Wrote functionality to implement a DFS search to a collectible
+    - Fixing problem where the agent was passing through walls and appeared to be following a different maze structure to the one drawn.
+        - The error stemmed from the fact my code was drawing the maze every frame, this was fixed by moving it to the init so the maze is pre-rendered (and a small bug in the draw function)
 
-# Week 7 (Beginning 03/11/2025)
-- Wrote code for second early deliverable (implementing single agent and simple navigation)   
+# Week 7 & 8 (Beginning 03/11/2025)
+- Working on second early deliverable (implementing single agent and simple navigation using DFS/BFS):
+    - Wrote class and functionality for an agent.
+    - Wrote class and functionality for a collectible.
+    - Wrote functionality to implement a DFS search to a collectible.
 
 # Week 6 (Beginning 27/10/2025)
-- Finished first early deliverable
+- Second meeting with supervisor.
+- Finished first early deliverable:
     - Added scenes to navigate between the menu and the maze itself.
     - Refactored the code to use OOP approach and added type hints.
 
