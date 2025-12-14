@@ -14,7 +14,7 @@ class AgentState(ABC):
         self.agent = agent
 
     @abstractmethod
-    def run(self, collectible: "Collectible") -> None:
+    def run(self, collectible: Collectible) -> None:
         pass
 
 
@@ -35,7 +35,7 @@ class SearchState(AgentState):
     def expand_node(self, goal: Tuple[int, int]) -> None:
         pass
 
-    def run(self, collectible: "Collectible") -> None:
+    def run(self, collectible: Collectible) -> None:
         if self.agent.has_reached(collectible):
             collectible.collected = True
             return
@@ -76,15 +76,23 @@ class SearchState(AgentState):
         self.path_index = 0
 
         # Set final path for drawing
-        self.agent.maze.final_path = set(path)
+        for r, c in path:
+            self.agent.maze.grid[r][c].in_final_path = True
 
         elapsed = time.perf_counter() - self.start_time
 
+        num_visited = sum(
+            1 for row in self.agent.maze.grid for cell in row if cell.visited
+        )
+
+        total_cost = sum(self.agent.maze.grid[r][c].cost for r, c in self.path)
+
         print(
-            f"Search state: {self.__class__.__name__} \n"
-            f"Path length={len(self.path)} \n"
-            f"Number of visited nodes={len(self.agent.maze.visited)} \n"
-            f"time taken to find path={elapsed:.4f}s"
+            f"Search state: {self.__class__.__name__}\n"
+            f"Path length = {len(self.path)}\n"
+            f"Total path cost = {total_cost}\n"
+            f"Number of visited nodes = {num_visited}\n"
+            f"Time taken to find path = {elapsed:.4f}s"
         )
 
 
@@ -100,9 +108,9 @@ class Agent:
         self.frame_counter = 0
 
         # Visual settings
-        self.cell = maze.cell_size
+        self.size = maze.cell_size
         self.color = (50, 50, 200)
-        self.radius = self.cell // 2 - 2  # small padding inside the cell
+        self.radius = self.size // 2 - 2  # small padding inside the cell
 
     def set_state(self, new_state: AgentState):
         self.state = new_state
@@ -114,12 +122,13 @@ class Agent:
         """Returns neighbours that are two cells away"""
 
         vectors: List[Tuple[int, int]] = [(1, 0), (-1, 0), (0, 1), (0, -1)]
-        for x_dir, y_dir in vectors:
-            next_row, next_col = row + x_dir, col + y_dir
+        for row_dir, col_dir in vectors:
+            next_row, next_col = row + row_dir, col + col_dir
+
             if (
-                (1 <= next_row < self.maze.rows - 1)
-                and (1 <= next_col < self.maze.cols - 1)
-                and self.maze.grid[next_row][next_col] == 0
+                1 <= next_row < self.maze.rows - 1
+                and 1 <= next_col < self.maze.cols - 1
+                and not self.maze.grid[next_row][next_col].is_wall
             ):
                 yield (next_row, next_col)
 
@@ -129,8 +138,8 @@ class Agent:
     def draw(self, screen: pygame.Surface) -> None:
         r, c = self.pos
 
-        center_x = c * self.cell + self.cell // 2
-        center_y = r * self.cell + self.cell // 2
+        center_x = c * self.size + self.size // 2
+        center_y = r * self.size + self.size // 2
 
         pygame.draw.circle(screen, self.color, (center_x, center_y), self.radius)
 
@@ -145,15 +154,15 @@ class IdleState(AgentState):
 class DFSState(AgentState):
     """Depth-first search state"""
 
-    def __init__(self, agent: "Agent"):
+    def __init__(self, agent: Agent):
         super().__init__(agent)
         self.visited: Set[Tuple[int, int]] = {agent.pos}
         self.stack: List[Tuple[int, int]] = [agent.pos]
 
-    def run(self, collectible) -> None:
+    def run(self, collectible: Collectible) -> None:
         self.step(collectible)
 
-    def step(self, collectible) -> None:
+    def step(self, collectible: Collectible) -> None:
         """Performs one DFS step"""
         # Animation pacing
         self.agent.frame_counter += 1
@@ -187,7 +196,7 @@ class DFSState(AgentState):
 class BFSState(SearchState):
     """Breadth-first graph search state"""
 
-    def __init__(self, agent: "Agent"):
+    def __init__(self, agent: Agent):
         super().__init__(agent)
         self.queue: deque[Tuple[int, int]] = deque([self.agent.pos])
         self.visited: Set[Tuple[int, int]] = set({self.agent.pos})
@@ -199,7 +208,8 @@ class BFSState(SearchState):
 
         current = self.queue.popleft()
 
-        self.agent.maze.visited.add(current)  # Mark visited for drawing
+        row, col = current
+        self.agent.maze.grid[row][col].visited = True  # Mark visited for drawing
 
         for n in self.agent.get_neighbours(*current):
             if n in self.visited:
@@ -217,7 +227,7 @@ class BFSState(SearchState):
 class UCSState(SearchState):
     """Uniform-cost graph search state"""
 
-    def __init__(self, agent: "Agent"):
+    def __init__(self, agent: Agent):
         super().__init__(agent)
         # Priority queue for UCS: (total_cost, position)
         self.prio_queue: List[Tuple[int, Tuple[int, int]]] = []
@@ -229,7 +239,7 @@ class UCSState(SearchState):
     def movement_cost(self, pos: Tuple[int, int]) -> int:
         """Return the cost associated with the cell"""
         row, col = pos
-        return self.agent.maze.cell_costs[row][col]
+        return self.agent.maze.grid[row][col].cost
 
     def expand_node(self, goal: Tuple[int, int]) -> None:
         """Performs the node expansion step"""
@@ -238,7 +248,8 @@ class UCSState(SearchState):
 
         cost, current = heapq.heappop(self.prio_queue)
 
-        self.agent.maze.visited.add(current)  # Mark visited for drawing
+        r, c = current
+        self.agent.maze.grid[r][c].visited = True  # Mark visited for drawing
 
         if current == goal:
             self.construct_path(current)

@@ -93,7 +93,7 @@ class Button:
 class Menu(Scene):
     """Scene which allows user to control simulation variables"""
 
-    def __init__(self, screen: pygame.Surface, manager: "SceneManager") -> None:
+    def __init__(self, screen: pygame.Surface, manager: SceneManager) -> None:
         self.screen = screen
         self.manager = manager
         self.buttons: List[Button] = [
@@ -164,7 +164,7 @@ class Simulator(Scene):
 
         self.collectible = Collectible(maze, pos=collectible_pos)
         self.agent = Agent(self.maze, start=(1, 1))
-        self.agent.set_state(BFSState(self.agent))
+        self.agent.set_state(UCSState(self.agent))
 
     def run(self) -> None:
         self.screen.blit(self.maze_surface, (0, 0))

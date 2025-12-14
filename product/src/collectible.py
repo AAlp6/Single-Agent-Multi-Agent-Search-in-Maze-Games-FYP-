@@ -21,7 +21,7 @@ class Collectible:
         row, col = pos
         if not (1 <= row < self.maze.rows and 1 <= col < self.maze.cols):
             return False
-        return self.maze.grid[row][col] == 0
+        return not self.maze.grid[row][col].is_wall
 
     def random_free_cell(self) -> Tuple[int, int]:
         """Selects a random free cell (i.e not a wall)"""
@@ -29,7 +29,7 @@ class Collectible:
             (row, col)
             for row in range(self.maze.rows)
             for col in range(self.maze.cols)
-            if self.maze.grid[row][col] == 0
+            if not self.maze.grid[row][col].is_wall
         ]
         return random.choice(free_cells)
 
