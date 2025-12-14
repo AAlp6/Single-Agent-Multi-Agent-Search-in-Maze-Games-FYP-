@@ -1,3 +1,10 @@
+# Week 12 (Beginning 08/12/2025)
+- Changed the DFSState to be a search rather than a traversal to make it consistent with the other graph searches.
+- Problem with primitive obsession and tight coupling regarding cells. 
+    - Solved by moving all cell attributes into their own class 'cell' and refactored all functions which use it.
+- Moved 'get_neighbours' and 'has_reached' function into search state as other agent states may not need them.
+- It was hard to discern individual path cells, added a small outline/stroke between free cells (for visual clarity). 
+
 # Week 11 (Beginning 01/12/2025)
 - Third meeting with supervisor.
 - Changed BFS, originally planned for it to work spontaneously (the agent moves as it computes a path, no sitting). BFS now computes the shortest path _prior_ to movement.
