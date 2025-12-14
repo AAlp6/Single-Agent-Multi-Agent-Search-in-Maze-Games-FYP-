@@ -1,5 +1,5 @@
 import pygame, random
-from typing import List, Optional, Tuple
+from typing import List, Optional, Set, Tuple
 
 
 class Maze:
@@ -19,11 +19,11 @@ class Maze:
         self.grid: List[List[int]] = [[1 for _ in range(rows)] for _ in range(cols)]
         # Contains the cost of each (free) cell in the grid
         self.cell_costs: List[List[int]] = [
-            [1 for _ in range(cols)] for _ in range(rows)
+            [1 for _ in range(rows)] for _ in range(cols)
         ]
         self.seed = random.seed(seed)  # Set seed if provided
-        self.visited = set()  # cells visited/expanded
-        self.final_path = set()  # final path constructed
+        self.visited: Set[Tuple[int, int]] = set()  # cells visited/expanded
+        self.final_path: Set[Tuple[int, int]] = set()  # final path constructed
 
     def generate(self, row: int, col: int) -> None:
         """Generates a maze using DFS"""
@@ -120,3 +120,17 @@ class Maze:
                         self.cell_size,
                     ),
                 )
+
+                # Outline only for free cells
+                if self.grid[row][col] == 0:
+                    pygame.draw.rect(
+                        surface,
+                        (210, 210, 210),
+                        pygame.Rect(
+                            col * self.cell_size,
+                            row * self.cell_size,
+                            self.cell_size,
+                            self.cell_size,
+                        ),
+                        1,
+                    )

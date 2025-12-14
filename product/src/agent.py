@@ -1,5 +1,6 @@
 import pygame
 import heapq
+import time
 from collections import deque
 from collectible import Collectible
 from typing import Dict, Generator, List, Optional, Tuple, Set
@@ -17,8 +18,8 @@ class AgentState(ABC):
         pass
 
 
-class PathfindingState(AgentState):
-    """Shared functionality of BFS and UCS states"""
+class SearchState(AgentState):
+    """Shared functionality of graph search states"""
 
     def __init__(self, agent: "Agent"):
         super().__init__(agent)
@@ -28,6 +29,7 @@ class PathfindingState(AgentState):
         }
         self.path: List[Tuple[int, int]] = []  # Stores the cells belonging to the path
         self.path_index: int = 0
+        self.start_time = time.perf_counter()
 
     @abstractmethod
     def expand_node(self, goal: Tuple[int, int]) -> None:
@@ -75,6 +77,15 @@ class PathfindingState(AgentState):
 
         # Set final path for drawing
         self.agent.maze.final_path = set(path)
+
+        elapsed = time.perf_counter() - self.start_time
+
+        print(
+            f"Search state: {self.__class__.__name__} \n"
+            f"Path length={len(self.path)} \n"
+            f"Number of visited nodes={len(self.agent.maze.visited)} \n"
+            f"time taken to find path={elapsed:.4f}s"
+        )
 
 
 class Agent:
@@ -173,8 +184,8 @@ class DFSState(AgentState):
                 self.agent.pos = self.stack[-1]
 
 
-class BFSState(PathfindingState):
-    """Breadth-first search state"""
+class BFSState(SearchState):
+    """Breadth-first graph search state"""
 
     def __init__(self, agent: "Agent"):
         super().__init__(agent)
@@ -183,6 +194,9 @@ class BFSState(PathfindingState):
 
     def expand_node(self, goal: Tuple[int, int]) -> None:
         """Performs the node expansion step"""
+        if not self.queue:
+            return  # No path found
+
         current = self.queue.popleft()
 
         self.agent.maze.visited.add(current)  # Mark visited for drawing
@@ -200,8 +214,8 @@ class BFSState(PathfindingState):
                 return
 
 
-class UCSState(PathfindingState):
-    """Uniform-cost search state"""
+class UCSState(SearchState):
+    """Uniform-cost graph search state"""
 
     def __init__(self, agent: "Agent"):
         super().__init__(agent)
