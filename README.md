@@ -1,5 +1,42 @@
 # Final Year Project
+This project was built using Python3.13 and Pygame
+## Structure
+The source code split up into four files, these being:
+- **agent.py** (contains the agent models and behaviours)
+- **collectible.py** (contains the objective)
+- **maze.py **(contains the maze itself)
+- **main.py** (is the entry point to the program, establishes the maze, agents (and behaviours) and collectibles)
 
-This repository has been created to store your final year project.
+## How to run
+The file that needs to be run is **main.py**, this is the entry point to the program.
+This can be done by using the command `python main.py`
 
-You may edit it as you like, but please do not remove the default topics or the project members list. These need to stay as currently defined in order for your supervisor to be able to find your project.
+In **main.py**, in the **simulator** class is where the collectibles, agents and behaviours are set.
+
+
+```
+class Simulator(Scene):
+    """Scene which contains the maze and runs the simulation (i.e. Agent's search)"""
+    def __init__(
+        ...
+    ):
+        ...
+        self.collectible = Collectible(maze, pos=collectible_pos)
+        self.agent = Agent(self.maze, start=(1, 1))
+        self.agent.set_state(UCSState(self.agent))
+        ...
+    def run(self) -> None:
+        ...
+        
+```
+
+In this example, the line `self.agent.set_state(UCSState(self.agent))` sets the current search that the agent uses as **UCS**
+
+The other states are:
+**DFSState,
+BFSState,
+IdleState**
+
+
+If one wanted to run the same maze with a different algorithm, for example DFS, they would change this line to:
+`self.agent.set_state(DFSState(self.agent))`
