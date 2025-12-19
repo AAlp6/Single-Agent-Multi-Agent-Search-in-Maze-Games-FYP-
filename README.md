@@ -41,3 +41,12 @@ IdleState**
 
 If one wanted to run the same maze with a different algorithm, for example DFS, they would change this line to:
 `self.agent.set_state(DFSState(self.agent))`
+
+## Deliverables
+
+The deliverables have been tagged at the stage of their completion:
+- **ed.1** = Early Deliverable 1
+- **ed.2** = Early Deliverable 2
+- **ed.2.1** = Early Deliverable 2 (second version)
+- **ed.3** = Early Deliverable 3
+
