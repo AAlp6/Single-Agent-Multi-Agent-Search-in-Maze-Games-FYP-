@@ -1,7 +1,8 @@
 # Final Year Project
 This project was built using Python3.13 and Pygame
 ## Structure
-The source code split up into four files, these being:
+
+In the directory `product/src/`, The source code split up into four files, these being:
 - **agent.py** (contains the agent models and behaviours)
 - **collectible.py** (contains the objective)
 - **maze.py **(contains the maze itself)
