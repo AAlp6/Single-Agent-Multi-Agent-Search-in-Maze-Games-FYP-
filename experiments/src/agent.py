@@ -32,6 +32,11 @@ class SearchState(State):
         self.path_index: int = 0
         self.start_time = time.perf_counter()
 
+        self.num_visited = 0
+        self.total_cost = 0
+        self.elapsed = 0.0
+        self.finished = False
+
     @abstractmethod
     def expand_node(self, goal: Tuple[int, int]) -> None:
         """Performs the node expansion step"""
@@ -67,6 +72,7 @@ class SearchState(State):
         """Creates the most optimal path which was found"""
         path: List[Tuple[int, int]] = []
         current: Optional[Tuple[int, int]] = end
+        self.finished = True
 
         while current is not None:
             path.append(current)
@@ -81,22 +87,14 @@ class SearchState(State):
         for r, c in path:
             self.agent.maze.grid[r][c].in_final_path = True
 
-        elapsed = time.perf_counter() - self.start_time
+        self.elapsed = f'{float(f"{(time.perf_counter() - self.start_time):.4g}"):g}'
 
-        num_visited = sum(
+        self.num_visited = sum(
             1 for row in self.agent.maze.grid for cell in row if cell.visited
         )
 
-        total_cost = sum(self.agent.maze.grid[r][c].cost for r, c in self.path)
+        self.total_cost = sum(self.agent.maze.grid[r][c].cost for r, c in self.path)
 
-        print(
-            f"Search state: {self.__class__.__name__}\n"
-            f"Path length = {len(self.path)}\n"
-            f"Total path cost = {total_cost}\n"
-            f"Number of visited nodes = {num_visited}\n"
-            f"Time taken to find path = {elapsed:.4f}s"
-        )
-        
     def get_neighbours(self, row: int, col: int) -> Generator:
         """Returns neighbours that are two cells away"""
 
@@ -137,8 +135,6 @@ class Agent:
     def run(self):
         self.state.run()
 
-
-
     def draw(self, screen: pygame.Surface) -> None:
         r, c = self.pos
 
@@ -165,6 +161,7 @@ class DFSState(SearchState):
 
     def expand_node(self, goal: Tuple[int, int]) -> None:
         if not self.stack:
+            self.finished = True
             return  # No path found
 
         current = self.stack.pop()
@@ -195,6 +192,7 @@ class BFSState(SearchState):
 
     def expand_node(self, goal: Tuple[int, int]) -> None:
         if not self.queue:
+            self.finished = True
             return  # No path found
 
         current = self.queue.popleft()
