@@ -36,6 +36,8 @@ class SearchState(State):
         self.total_cost = 0
         self.elapsed = 0.0
         self.finished = False
+        self.max_front_size = 1
+
 
     @abstractmethod
     def expand_node(self, goal: Tuple[int, int]) -> None:
@@ -169,6 +171,8 @@ class DFSState(SearchState):
         row, col = current
         self.agent.maze.grid[row][col].visited = True  # Mark visited for drawing
 
+        self.max_front_size = max(self.max_front_size, len(self.stack))
+        
         for n in self.get_neighbours(*current):
             if n in self.visited:
                 continue
@@ -199,6 +203,8 @@ class BFSState(SearchState):
 
         row, col = current
         self.agent.maze.grid[row][col].visited = True  # Mark visited for drawing
+
+        self.max_front_size = max(self.max_front_size, len(self.queue))
 
         for n in self.get_neighbours(*current):
             if n in self.visited:
@@ -242,6 +248,8 @@ class UCSState(SearchState):
         if current == goal:
             self.construct_path(current)
             return
+        
+        self.max_front_size = max(self.max_front_size, len(self.prio_queue))
 
         for n in self.get_neighbours(*current):
             new_cost = cost + self.movement_cost(n)

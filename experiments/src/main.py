@@ -2,12 +2,14 @@ import pygame, sys
 from maze import Maze
 from agent import Agent, BFSState, UCSState, DFSState
 from collectible import Collectible
+import tracemalloc
 
 pygame.init()
 pygame.display.set_mode((1, 1))  # dummy surface, no rendering
 
 
 def run_experiment(search_cls, seed=42):
+
     maze = Maze(screen=None, rows=30, cols=30, cell_size=15, seed=seed)
 
     maze.generate(1, 1)
@@ -20,16 +22,23 @@ def run_experiment(search_cls, seed=42):
 
     goal = Collectible(maze)
 
+    tracemalloc.start()
+
     # Run search
     while not agent.state.finished:
         agent.state.run(goal)
+
+    current, peak = tracemalloc.get_traced_memory()
+    tracemalloc.stop()
 
     return {
         "algorithm": search_cls.__name__,
         "path_length": len(agent.state.path),
         "total_cost": agent.state.total_cost,
         "visited": agent.state.num_visited,
-        "time": agent.state.elapsed,
+        "time (s)": agent.state.elapsed,
+        "max memory allocated (kb)": peak / 1024,
+        "max_frontier": agent.state.max_front_size,
     }
 
 
@@ -44,7 +53,7 @@ def compute_averages(results: list[dict]) -> dict:
         if key == "algorithm":
             averages[key] = results[0][key]
         else:
-            averages[key] = sum(float(r[key]) for r in results) / n
+            averages[key] = float("%.4g" % (sum(float(r[key]) for r in results) / n))
 
     return averages
 
