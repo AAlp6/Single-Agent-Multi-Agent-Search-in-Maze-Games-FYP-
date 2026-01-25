@@ -1,3 +1,9 @@
+# Week 18 (Beginning 19/01/2026)
+- Created an experiment branch to conduct experiments e.g. between searches
+- One problem with experiments was the speed at which they would be run (as animating each run would spend more time executing and require more resources), this was solved by removing the GUI entirely.
+- Wrote code to save results of runs for graphing.
+
+
 # Week 12 (Beginning 08/12/2025)
 - Changed the DFSState to be a search rather than a traversal to make it consistent with the other graph searches.
 - Problem with primitive obsession and tight coupling regarding cells. 
