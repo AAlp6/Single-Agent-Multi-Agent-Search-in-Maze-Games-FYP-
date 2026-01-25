@@ -2,6 +2,7 @@
 - Created an experiment branch to conduct experiments e.g. between searches
 - One problem with experiments was the speed at which they would be run (as animating each run would spend more time executing and require more resources), this was solved by removing the GUI entirely.
 - Wrote code to save results of runs for graphing.
+- Added methods to support multi-collectible (objective) searches
 
 
 # Week 12 (Beginning 08/12/2025)
