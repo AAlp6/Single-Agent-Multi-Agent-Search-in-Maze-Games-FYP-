@@ -24,6 +24,9 @@ class SearchState(State):
 
     def __init__(self, agent: "Agent"):
         super().__init__(agent)
+        self.collectibles: list[Collectible] = []
+        self.current_target: Collectible | None = None
+
         # Stores the parent nodes which discover (adjacent) child nodes
         self.parent: Dict[Tuple[int, int], Optional[Tuple[int, int]]] = {
             self.agent.pos: None
@@ -32,10 +35,34 @@ class SearchState(State):
         self.path_index: int = 0
         self.start_time = time.perf_counter()
 
+        self.finished = False
+
     @abstractmethod
     def expand_node(self, goal: Tuple[int, int]) -> None:
         """Performs the node expansion step"""
         pass
+
+    def remaining(self) -> list[Collectible]:
+        return [c for c in self.collectibles if not c.collected]
+
+    def all_collected(self) -> bool:
+        return all(c.collected for c in self.collectibles)
+
+    def closest_collectible(agent_pos, collectibles):
+        row, col = agent_pos
+        remaining = remaining()
+
+        if not remaining:
+            return None
+        
+        return min(
+            collectibles, key=lambda c: abs(c.pos[0] - row) + abs(c.pos[1] - col)
+        )
+        
+    def reset_search(self):
+        self.parent = {self.agent.pos: None}
+        self.path = []
+        self.path_index = 0
 
     def run(self, collectible: Collectible) -> None:
         if self.has_reached(collectible):
@@ -96,7 +123,7 @@ class SearchState(State):
             f"Number of visited nodes = {num_visited}\n"
             f"Time taken to find path = {elapsed:.4f}s"
         )
-        
+
     def get_neighbours(self, row: int, col: int) -> Generator:
         """Returns neighbours that are two cells away"""
 
@@ -136,8 +163,6 @@ class Agent:
 
     def run(self):
         self.state.run()
-
-
 
     def draw(self, screen: pygame.Surface) -> None:
         r, c = self.pos
