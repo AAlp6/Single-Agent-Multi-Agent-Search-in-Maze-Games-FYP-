@@ -153,7 +153,6 @@ class Simulator(Scene):
         screen: pygame.Surface,
         manager: SceneManager,
         maze: Maze,
-        collectible_pos=None,
     ):
         self.screen = screen
         self.manager = manager
@@ -162,20 +161,25 @@ class Simulator(Scene):
         self.maze_surface = pygame.Surface(screen.get_size())
         self.maze_surface.fill((50, 50, 50))
 
-        self.collectible = Collectible(maze, pos=collectible_pos)
+        self.collectibles: list[Collectible] = [Collectible(maze) for _ in range(3)]
+
         self.agent = Agent(self.maze, start=(1, 1))
-        self.agent.set_state(UCSState(self.agent))
+        self.agent.set_state(UCSState(self.agent, self.collectibles))
 
     def run(self) -> None:
         self.screen.blit(self.maze_surface, (0, 0))
         self.maze.draw(self.maze_surface)
-        self.collectible.draw(self.screen)
-        self.agent.state.run(self.collectible)
+
+        for collectible in self.collectibles:
+            if not collectible.collected:
+                collectible.draw(self.screen)
+
+        self.agent.state.run()
         self.agent.draw(self.screen)
 
-        # exit when collected
-        if self.collectible.collected:
-            print("Reached objective, ending simulation")
+        # exit when all collected
+        if self.agent.state.finished:
+            print("All collectibles collected, ending simulation")
             pygame.time.wait(1000)
             self.manager.set_scene(Menu(self.screen, self.manager))
 

@@ -22,9 +22,9 @@ class State(ABC):
 class SearchState(State):
     """Shared functionality of graph search states"""
 
-    def __init__(self, agent: "Agent"):
+    def __init__(self, agent: "Agent", collectibles: list[Collectible]):
         super().__init__(agent)
-        self.collectibles: list[Collectible] = []
+        self.collectibles = collectibles
         self.current_target: Collectible | None = None
 
         # Stores the parent nodes which discover (adjacent) child nodes
@@ -48,25 +48,41 @@ class SearchState(State):
     def all_collected(self) -> bool:
         return all(c.collected for c in self.collectibles)
 
-    def closest_collectible(agent_pos, collectibles):
-        row, col = agent_pos
-        remaining = remaining()
+    def closest_collectible(self):
+        row, col = self.agent.pos
+        remaining = self.remaining()
 
         if not remaining:
             return None
-        
-        return min(
-            collectibles, key=lambda c: abs(c.pos[0] - row) + abs(c.pos[1] - col)
-        )
-        
+
+        return min(remaining, key=lambda c: abs(c.pos[0] - row) + abs(c.pos[1] - col))
+
     def reset_search(self):
         self.parent = {self.agent.pos: None}
         self.path = []
         self.path_index = 0
+        self.start_time = time.perf_counter()
 
-    def run(self, collectible: Collectible) -> None:
-        if self.has_reached(collectible):
-            collectible.collected = True
+        # Clear visited flags for visualization
+        for row in self.agent.maze.grid:
+            for cell in row:
+                cell.visited = False
+                cell.in_final_path = False
+
+    def run(self) -> None:
+        # End condition
+        if self.all_collected():
+            return
+
+        # Select a new target
+        if self.current_target is None or self.current_target.collected:
+            self.current_target = self.closest_collectible()
+            self.reset_search()
+            return
+
+        if self.agent.pos == self.current_target.pos:
+            self.current_target.collected = True
+            self.current_target = None
             return
 
         # Walk down existing path
@@ -74,7 +90,8 @@ class SearchState(State):
             self.step()
             return
 
-        self.expand_node(collectible.pos)
+        # Expand search toward current target
+        self.expand_node(self.current_target.pos)
 
     def step(self) -> None:
         """Move the agent one position down the path"""
@@ -183,8 +200,8 @@ class IdleState(State):
 class DFSState(SearchState):
     """Depth-first graph search state"""
 
-    def __init__(self, agent: Agent):
-        super().__init__(agent)
+    def __init__(self, agent: Agent, collectibles: list[Collectible]):
+        super().__init__(agent, collectibles)
         self.stack: List[Tuple[int, int]] = [agent.pos]
         self.visited: Set[Tuple[int, int]] = {agent.pos}
 
@@ -213,8 +230,8 @@ class DFSState(SearchState):
 class BFSState(SearchState):
     """Breadth-first graph search state"""
 
-    def __init__(self, agent: Agent):
-        super().__init__(agent)
+    def __init__(self, agent: Agent, collectibles: list[Collectible]):
+        super().__init__(agent, collectibles)
         self.queue: deque[Tuple[int, int]] = deque([self.agent.pos])
         self.visited: Set[Tuple[int, int]] = {self.agent.pos}
 
@@ -243,8 +260,8 @@ class BFSState(SearchState):
 class UCSState(SearchState):
     """Uniform-cost graph search state"""
 
-    def __init__(self, agent: Agent):
-        super().__init__(agent)
+    def __init__(self, agent: Agent, collectibles: list[Collectible]):
+        super().__init__(agent, collectibles)
         # Priority queue for UCS: (total_cost, position)
         self.prio_queue: List[Tuple[int, Tuple[int, int]]] = []
         heapq.heappush(self.prio_queue, (0, self.agent.pos))
