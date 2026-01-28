@@ -164,7 +164,7 @@ class Simulator(Scene):
         self.collectibles: list[Collectible] = [Collectible(maze) for _ in range(3)]
 
         self.agent = Agent(self.maze, start=(1, 1))
-        self.agent.set_state(UCSState(self.agent, self.collectibles))
+        self.agent.set_state(DFSState(self.agent, self.collectibles))
 
     def run(self) -> None:
         self.screen.blit(self.maze_surface, (0, 0))

@@ -48,41 +48,86 @@ class SearchState(State):
     def all_collected(self) -> bool:
         return all(c.collected for c in self.collectibles)
 
+    # def closest_collectible(self):
+    #     row, col = self.agent.pos
+    #     remaining = self.remaining()
+
+    #     if not remaining:
+    #         return None
+
+    #     return min(remaining, key=lambda c: abs(c.pos[0] - row) + abs(c.pos[1] - col))
     def closest_collectible(self):
-        row, col = self.agent.pos
-        remaining = self.remaining()
+        start = self.agent.pos
+        queue = deque([start])
+        visited = {start}
 
-        if not remaining:
-            return None
+        while queue:
+            current = queue.popleft()
 
-        return min(remaining, key=lambda c: abs(c.pos[0] - row) + abs(c.pos[1] - col))
+            for c in self.collectibles:
+                if not c.collected and c.pos == current:
+                    return c
+
+            for n in self.agent.state.get_neighbours(*current):
+                if n not in visited:
+                    visited.add(n)
+                    queue.append(n)
+
+        return None
 
     def reset_search(self):
         self.parent = {self.agent.pos: None}
         self.path = []
         self.path_index = 0
         self.start_time = time.perf_counter()
+        
+        self.visited = {self.agent.pos}
 
         # Clear visited flags for visualization
         for row in self.agent.maze.grid:
             for cell in row:
                 cell.visited = False
                 cell.in_final_path = False
+                
+        # Reset algorithm-specific frontier
+        if hasattr(self, "queue"):
+            self.queue.clear()
+            self.queue.append(self.agent.pos)
+
+        if hasattr(self, "stack"):
+            self.stack.clear()
+            self.stack.append(self.agent.pos)
+
+        if hasattr(self, "prio_queue"):
+            self.prio_queue.clear()
+            heapq.heappush(self.prio_queue, (0, self.agent.pos))
+            self.total_cost = {self.agent.pos: 0}
+
+        self.finished = False
 
     def run(self) -> None:
         # End condition
         if self.all_collected():
+            self.finished = True
             return
 
         # Select a new target
-        if self.current_target is None or self.current_target.collected:
+        # if self.current_target is None or self.current_target.collected:
+        #     self.current_target = self.closest_collectible()
+        #     self.reset_search()
+        #     return
+        
+        if self.current_target is None:
             self.current_target = self.closest_collectible()
+            if self.current_target is None:
+                self.finished = True
+                return
             self.reset_search()
-            return
 
         if self.agent.pos == self.current_target.pos:
             self.current_target.collected = True
             self.current_target = None
+            self.path = []
             return
 
         # Walk down existing path
