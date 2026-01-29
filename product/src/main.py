@@ -161,10 +161,10 @@ class Simulator(Scene):
         self.maze_surface = pygame.Surface(screen.get_size())
         self.maze_surface.fill((50, 50, 50))
 
-        self.collectibles: list[Collectible] = [Collectible(maze) for _ in range(3)]
+        self.collectibles: list[Collectible] = [Collectible(maze) for _ in range(10)]
 
         self.agent = Agent(self.maze, start=(1, 1))
-        self.agent.set_state(DFSState(self.agent, self.collectibles))
+        self.agent.set_state(UCSState(self.agent, self.collectibles))
 
     def run(self) -> None:
         self.screen.blit(self.maze_surface, (0, 0))

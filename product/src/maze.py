@@ -11,6 +11,7 @@ class Cell:
     is_wall: bool = True  # Default as a wall
     visited: bool = False
     in_final_path: bool = False
+    contains_collectible: bool = False
 
 
 class Maze:

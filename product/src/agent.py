@@ -25,7 +25,6 @@ class SearchState(State):
     def __init__(self, agent: "Agent", collectibles: list[Collectible]):
         super().__init__(agent)
         self.collectibles = collectibles
-        self.current_target: Collectible | None = None
 
         # Stores the parent nodes which discover (adjacent) child nodes
         self.parent: Dict[Tuple[int, int], Optional[Tuple[int, int]]] = {
@@ -48,39 +47,12 @@ class SearchState(State):
     def all_collected(self) -> bool:
         return all(c.collected for c in self.collectibles)
 
-    # def closest_collectible(self):
-    #     row, col = self.agent.pos
-    #     remaining = self.remaining()
-
-    #     if not remaining:
-    #         return None
-
-    #     return min(remaining, key=lambda c: abs(c.pos[0] - row) + abs(c.pos[1] - col))
-    def closest_collectible(self):
-        start = self.agent.pos
-        queue = deque([start])
-        visited = {start}
-
-        while queue:
-            current = queue.popleft()
-
-            for c in self.collectibles:
-                if not c.collected and c.pos == current:
-                    return c
-
-            for n in self.agent.state.get_neighbours(*current):
-                if n not in visited:
-                    visited.add(n)
-                    queue.append(n)
-
-        return None
-
     def reset_search(self):
         self.parent = {self.agent.pos: None}
         self.path = []
         self.path_index = 0
         self.start_time = time.perf_counter()
-        
+
         self.visited = {self.agent.pos}
 
         # Clear visited flags for visualization
@@ -88,7 +60,7 @@ class SearchState(State):
             for cell in row:
                 cell.visited = False
                 cell.in_final_path = False
-                
+
         # Reset algorithm-specific frontier
         if hasattr(self, "queue"):
             self.queue.clear()
@@ -105,29 +77,31 @@ class SearchState(State):
 
         self.finished = False
 
+    def collect_if_present(self):
+        row, col = self.agent.pos
+        cell = self.agent.maze.grid[row][col]
+
+        if cell.contains_collectible:
+            cell.contains_collectible = False
+
+            for c in self.collectibles:
+                if c.pos == (row, col) and not c.collected:
+                    c.collected = True
+                    break
+
+            return True
+
+        return False
+
     def run(self) -> None:
         # End condition
         if self.all_collected():
             self.finished = True
             return
 
-        # Select a new target
-        # if self.current_target is None or self.current_target.collected:
-        #     self.current_target = self.closest_collectible()
-        #     self.reset_search()
-        #     return
-        
-        if self.current_target is None:
-            self.current_target = self.closest_collectible()
-            if self.current_target is None:
-                self.finished = True
-                return
+        # If standing on a collectible, collect it and restart search
+        if self.collect_if_present():
             self.reset_search()
-
-        if self.agent.pos == self.current_target.pos:
-            self.current_target.collected = True
-            self.current_target = None
-            self.path = []
             return
 
         # Walk down existing path
@@ -136,7 +110,7 @@ class SearchState(State):
             return
 
         # Expand search toward current target
-        self.expand_node(self.current_target.pos)
+        self.expand_node()
 
     def step(self) -> None:
         """Move the agent one position down the path"""
@@ -162,7 +136,6 @@ class SearchState(State):
             current = self.parent.get(current)
 
         path.reverse()  # Reverse the path created so it starts from the agent's location
-
         self.path = path
         self.path_index = 0
 
@@ -250,26 +223,24 @@ class DFSState(SearchState):
         self.stack: List[Tuple[int, int]] = [agent.pos]
         self.visited: Set[Tuple[int, int]] = {agent.pos}
 
-    def expand_node(self, goal: Tuple[int, int]) -> None:
+    def expand_node(self) -> None:
         if not self.stack:
-            return  # No path found
+            return
 
         current = self.stack.pop()
-
         row, col = current
         self.agent.maze.grid[row][col].visited = True  # Mark visited for drawing
+
+        if self.agent.maze.grid[row][col].contains_collectible == True:
+            self.construct_path(current)
+            return
 
         for n in self.get_neighbours(*current):
             if n in self.visited:
                 continue
-
             self.visited.add(n)
             self.parent[n] = current
             self.stack.append(n)
-
-            if current == goal:
-                self.construct_path(current)
-                return
 
 
 class BFSState(SearchState):
@@ -280,14 +251,18 @@ class BFSState(SearchState):
         self.queue: deque[Tuple[int, int]] = deque([self.agent.pos])
         self.visited: Set[Tuple[int, int]] = {self.agent.pos}
 
-    def expand_node(self, goal: Tuple[int, int]) -> None:
+    def expand_node(self) -> None:
         if not self.queue:
-            return  # No path found
+            return
 
         current = self.queue.popleft()
 
         row, col = current
         self.agent.maze.grid[row][col].visited = True  # Mark visited for drawing
+
+        if self.agent.maze.grid[row][col].contains_collectible:
+            self.construct_path(current)
+            return
 
         for n in self.get_neighbours(*current):
             if n in self.visited:
@@ -296,10 +271,6 @@ class BFSState(SearchState):
             self.visited.add(n)
             self.parent[n] = current
             self.queue.append(n)
-
-            if n == goal:
-                self.construct_path(n)
-                return
 
 
 class UCSState(SearchState):
@@ -319,16 +290,16 @@ class UCSState(SearchState):
         row, col = pos
         return self.agent.maze.grid[row][col].cost
 
-    def expand_node(self, goal: Tuple[int, int]) -> None:
+    def expand_node(self) -> None:
         if not self.prio_queue:
-            return  # No path found
+            return
 
         cost, current = heapq.heappop(self.prio_queue)
 
-        r, c = current
-        self.agent.maze.grid[r][c].visited = True  # Mark visited for drawing
+        row, col = current
+        self.agent.maze.grid[row][col].visited = True  # Mark visited for drawing
 
-        if current == goal:
+        if self.agent.maze.grid[row][col].contains_collectible:
             self.construct_path(current)
             return
 
