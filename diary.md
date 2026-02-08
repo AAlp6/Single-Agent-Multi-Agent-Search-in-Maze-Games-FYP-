@@ -1,7 +1,12 @@
 # Week 20 (Beginning 02/02/2026)
-- Completed base A* algorithm (zero heuristic).
-- Completed the first heuristic, Manhattan.
-- Completed the second heuristic, Weighted Manhattan. 
+- Completed first final deliverable (A* search with two heuristics):
+    - Completed base A* algorithm (zero heuristic).
+    - Completed the first heuristic, Manhattan.
+    - Completed the second heuristic, Weighted Manhattan.
+    - Created a model where there is a collectible in all four corners of the maze.
+- Created and finished second final deliverable (Greedy search):
+    - Created a model where there is a collectible in every cell of the maze.
+- Moved utility functions to a separate file.
 
 # Week 19 (Beginning 26/01/2026)
 - Fourth meeting with supervisor.
