@@ -1,8 +1,28 @@
+# Week 20 (Beginning 02/02/2026)
+- Completed base A* algorithm (zero heuristic).
+- Completed the first heuristic, Manhattan.
+- Completed the second heuristic, Weighted Manhattan. 
+
+# Week 19 (Beginning 26/01/2026)
+- Fourth meeting with supervisor.
+- Made changes throughout the codebase in order to support multi-objective searches.
+    - Before, the simulator manually passed one collectible and checked whether it was collected.
+    - Now the SearchState owns the list of collectibles.
+    - Removed logic leakage for collectibles from main.py.
+    - Only one objective can occupy a cell now.
+
+- A problem encountered was when after collecting one objective, the agent continued to search from its original position instead of starting a search from its new position, which lead to an issue where the agent teleported to where the search reached (when it was effectively paused) when it finds a path to another collectible. 
+    - Resolved by resetting the data structures to be empty after each search.
+
+- Now Each search run finds exactly one collectible — the first one the algorithm reaches, now the algorithms are not aware of the objective's location in advance.
+
+- Started working on the first heuristic for the A* algorithm.
+
 # Week 18 (Beginning 19/01/2026)
-- Created an experiment branch to conduct experiments e.g. between searches
+- Created an experiment branch to conduct experiments e.g. between searches.
 - One problem with experiments was the speed at which they would be run (as animating each run would spend more time executing and require more resources), this was solved by removing the GUI entirely.
 - Wrote code to save results of runs for graphing.
-- Added methods to support multi-collectible (objective) searches
+- Added methods to support multi-collectible (objective) searches.
 
 
 # Week 12 (Beginning 08/12/2025)
