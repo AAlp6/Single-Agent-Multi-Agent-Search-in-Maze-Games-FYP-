@@ -2,7 +2,7 @@ import pygame, sys
 from typing import Callable, List, Optional, Tuple
 from abc import ABC, abstractmethod
 from maze import Maze
-from agent import Agent, DFSState, BFSState, UCSState, AStarState
+from agent import Agent, DFSState, BFSState, UCSState, AStarState, GreedyState
 from collectible import Collectible
 
 pygame.init()
@@ -133,7 +133,7 @@ class Menu(Scene):
         v_slow_cells: int,
     ) -> None:
         """Generates a maze and switches to the maze scene"""
-        maze = Maze(self.screen, rows, cols, cell_size)
+        maze = Maze(self.screen, rows, cols, cell_size, 50)
         maze.generate(1, 1)
         maze.remove_walls(walls_to_remove)
         maze.add_cell_costs(slow_cells, v_slow_cells)
@@ -160,34 +160,20 @@ class Simulator(Scene):
 
         self.maze_surface = pygame.Surface(screen.get_size())
         self.maze_surface.fill((50, 50, 50))
-        
-        rows, cols = maze.rows, maze.cols
 
-        corner_pos = [
-            (1, 1),                       # top-left
-            (1, cols - 2),                # top-right
-            (rows - 2, 1),                # bottom-left
-            (rows - 2, cols - 2),         # bottom-right
+        free_cells = [
+            (row, col)
+            for row in range(maze.rows)
+            for col in range(maze.cols)
+            if not maze.grid[row][col].is_wall
         ]
 
-        self.collectibles: List[Collectible] = []
-
-        for pos in corner_pos:
-            r, c = pos
-
-            if maze.grid[r][c].is_wall:
-                continue
-
-            collectible = Collectible(maze, pos=pos)
-
-            maze.grid[r][c].contains_collectible = True
-
-            self.collectibles.append(collectible)
-
-        #self.collectibles: list[Collectible] = [Collectible(maze) for _ in range(10)]
+        self.collectibles: list[Collectible] = [
+            Collectible(maze) for _ in range(len(free_cells))
+        ]
 
         self.agent = Agent(self.maze, start=(1, 1))
-        self.agent.set_state(AStarState(self.agent, self.collectibles))
+        self.agent.set_state(GreedyState(self.agent, self.collectibles))
 
     def run(self) -> None:
         self.screen.blit(self.maze_surface, (0, 0))

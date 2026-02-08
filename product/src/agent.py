@@ -12,9 +12,10 @@ class State(ABC):
 
     def __init__(self, agent: "Agent") -> None:
         self.agent = agent
+        self.finished = False
 
     @abstractmethod
-    def run(self, collectible: Collectible) -> None:
+    def run(self) -> None:
         """Performs the actions of the state"""
         pass
 
@@ -37,7 +38,7 @@ class SearchState(State):
         self.finished = False
 
     @abstractmethod
-    def expand_node(self, goal: Tuple[int, int]) -> None:
+    def expand_node(self) -> None:
         """Performs the node expansion step"""
         pass
 
@@ -125,6 +126,33 @@ class SearchState(State):
 
         self.agent.pos = self.path[self.path_index]
         self.path_index += 1
+
+    def zero_heuristic(self, pos: tuple[int, int]) -> int:
+        return 0
+
+    def manhattan(self, pos: tuple[int, int]) -> int:
+        remaining = self.remaining()
+        if not remaining:
+            return 0
+
+        row, col = pos
+        return min(
+            abs(row - goal_row) + abs(col - goal_col)
+            for goal_row, goal_col in (c.pos for c in remaining)
+        )
+
+    def weighted_manhattan(self, pos: tuple[int, int]) -> int:
+        remaining = self.remaining()
+        if not remaining:
+            return 0
+
+        row, col = pos
+        min_cost = self.agent.maze.min_cost  # computed once
+
+        return min(
+            (abs(row - goal_row) + abs(col - goal_col)) * min_cost
+            for goal_row, goal_col in (c.pos for c in remaining)
+        )
 
     def construct_path(self, end: Tuple[int, int]) -> None:
         """Creates the most optimal path which was found"""
@@ -323,7 +351,6 @@ class AStarState(SearchState):
         heuristic: str = "weighted_manhattan",
     ):
         super().__init__(agent, collectibles)
-
         self.prio_queue: list[tuple[int, tuple[int, int]]] = []
         self.total_cost: dict[tuple[int, int], int] = {}  # g_cost
 
@@ -335,35 +362,6 @@ class AStarState(SearchState):
             self.heuristic = self.zero_heuristic
         else:
             raise ValueError(f"Unknown heuristic: {heuristic}")
-
-        self.reset_search()
-
-    def zero_heuristic(self, pos: tuple[int, int]) -> int:
-        return 0
-
-    def manhattan(self, pos: tuple[int, int]) -> int:
-        remaining = self.remaining()
-        if not remaining:
-            return 0
-
-        row, col = pos
-        return min(
-            abs(row - goal_row) + abs(col - goal_col)
-            for goal_row, goal_col in (c.pos for c in remaining)
-        )
-
-    def weighted_manhattan(self, pos: tuple[int, int]) -> int:
-        remaining = self.remaining()
-        if not remaining:
-            return 0
-
-        row, col = pos
-        min_cost = self.agent.maze.min_cost  # computed once
-
-        return min(
-            (abs(row - goal_row) + abs(col - goal_col)) * min_cost
-            for goal_row, goal_col in (c.pos for c in remaining)
-        )
 
     def expand_node(self) -> None:
         if not self.prio_queue:
@@ -387,3 +385,51 @@ class AStarState(SearchState):
 
                 f = new_g + self.heuristic(n)
                 heapq.heappush(self.prio_queue, (f, n))
+
+
+class GreedyState(SearchState):
+    """Greedy (best-first) graph Search state"""
+
+    def __init__(
+        self,
+        agent: Agent,
+        collectibles: list[Collectible],
+        heuristic: str = "weighted_manhattan",
+    ):
+        super().__init__(agent, collectibles)
+        self.prio_queue: list[tuple[int, tuple[int, int]]] = []
+        heapq.heappush(self.prio_queue, (0, agent.pos))
+
+        self.visited: Set[Tuple[int, int]] = {agent.pos}
+
+        if heuristic == "manhattan":
+            self.heuristic = self.manhattan
+        elif heuristic == "weighted_manhattan":
+            self.heuristic = self.weighted_manhattan
+        elif heuristic == "zero":
+            self.heuristic = self.zero_heuristic
+        else:
+            raise ValueError(f"Unknown heuristic: {heuristic}")
+
+    def expand_node(self) -> None:
+        if not self.prio_queue:
+            return
+
+        _, current = heapq.heappop(self.prio_queue)
+        row, col = current
+
+        self.agent.maze.grid[row][col].visited = True
+
+        if self.agent.maze.grid[row][col].contains_collectible:
+            self.construct_path(current)
+            return
+
+        for n in self.get_neighbours(*current):
+            if n in self.visited:
+                continue
+
+            self.visited.add(n)
+            self.parent[n] = current
+
+            h = self.heuristic(n)
+            heapq.heappush(self.prio_queue, (h, n))
