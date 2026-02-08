@@ -133,7 +133,7 @@ class Menu(Scene):
         v_slow_cells: int,
     ) -> None:
         """Generates a maze and switches to the maze scene"""
-        maze = Maze(self.screen, rows, cols, cell_size, 50)
+        maze = Maze(self.screen, rows, cols, cell_size)
         maze.generate(1, 1)
         maze.remove_walls(walls_to_remove)
         maze.add_cell_costs(slow_cells, v_slow_cells)
@@ -160,8 +160,31 @@ class Simulator(Scene):
 
         self.maze_surface = pygame.Surface(screen.get_size())
         self.maze_surface.fill((50, 50, 50))
+        
+        rows, cols = maze.rows, maze.cols
 
-        self.collectibles: list[Collectible] = [Collectible(maze) for _ in range(10)]
+        corner_pos = [
+            (1, 1),                       # top-left
+            (1, cols - 2),                # top-right
+            (rows - 2, 1),                # bottom-left
+            (rows - 2, cols - 2),         # bottom-right
+        ]
+
+        self.collectibles: List[Collectible] = []
+
+        for pos in corner_pos:
+            r, c = pos
+
+            if maze.grid[r][c].is_wall:
+                continue
+
+            collectible = Collectible(maze, pos=pos)
+
+            maze.grid[r][c].contains_collectible = True
+
+            self.collectibles.append(collectible)
+
+        #self.collectibles: list[Collectible] = [Collectible(maze) for _ in range(10)]
 
         self.agent = Agent(self.maze, start=(1, 1))
         self.agent.set_state(AStarState(self.agent, self.collectibles))
