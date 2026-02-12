@@ -2,7 +2,16 @@ import pygame, sys
 from typing import Callable, List, Optional, Tuple
 from abc import ABC, abstractmethod
 from maze import Maze
-from agent import Agent, DFSState, BFSState, UCSState, AStarState, GreedyState
+from agent import (
+    Player,
+    Enemy,
+    DFSState,
+    BFSState,
+    UCSState,
+    AStarState,
+    GreedyState,
+    IdleState,
+)
 from collectible import Collectible
 
 pygame.init()
@@ -133,7 +142,7 @@ class Menu(Scene):
         v_slow_cells: int,
     ) -> None:
         """Generates a maze and switches to the maze scene"""
-        maze = Maze(self.screen, rows, cols, cell_size, 50)
+        maze = Maze(self.screen, rows, cols, cell_size)
         maze.generate(1, 1)
         maze.remove_walls(walls_to_remove)
         maze.add_cell_costs(slow_cells, v_slow_cells)
@@ -161,19 +170,23 @@ class Simulator(Scene):
         self.maze_surface = pygame.Surface(screen.get_size())
         self.maze_surface.fill((50, 50, 50))
 
-        free_cells = [
-            (row, col)
-            for row in range(maze.rows)
-            for col in range(maze.cols)
-            if not maze.grid[row][col].is_wall
-        ]
+        # free_cells = [
+        #     (row, col)
+        #     for row in range(maze.rows)
+        #     for col in range(maze.cols)
+        #     if not maze.grid[row][col].is_wall
+        # ]
 
-        self.collectibles: list[Collectible] = [
-            Collectible(maze) for _ in range(len(free_cells))
-        ]
+        self.collectibles: list[Collectible] = [Collectible(maze) for _ in range(10)]
 
-        self.agent = Agent(self.maze, start=(1, 1))
-        self.agent.set_state(GreedyState(self.agent, self.collectibles))
+        self.player = Player(self.maze)
+        self.player.set_state(GreedyState(self.player, self.collectibles))
+
+        self.enemies = []
+        for _ in range(3):
+            enemy = Enemy(self.maze)
+            enemy.set_state(IdleState(enemy))
+            self.enemies.append(enemy)
 
     def run(self) -> None:
         self.screen.blit(self.maze_surface, (0, 0))
@@ -183,11 +196,15 @@ class Simulator(Scene):
             if not collectible.collected:
                 collectible.draw(self.screen)
 
-        self.agent.state.run()
-        self.agent.draw(self.screen)
+        self.player.state.run()
+        self.player.draw(self.screen)
+
+        for enemy in self.enemies:
+            enemy.state.run()
+            enemy.draw(self.screen)
 
         # exit when all collected
-        if self.agent.state.finished:
+        if self.player.state.finished:
             print("All collectibles collected, ending simulation")
             pygame.time.wait(1000)
             self.manager.set_scene(Menu(self.screen, self.manager))

@@ -10,5 +10,6 @@ def random_free_cell(maze) -> Tuple[int, int]:
         for col in range(maze.cols)
         if not maze.grid[row][col].is_wall
         and not maze.grid[row][col].contains_collectible
+        and not maze.grid[row][col].contains_agent
     ]
     return random.choice(free_cells)

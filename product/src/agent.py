@@ -5,6 +5,7 @@ from collections import deque
 from collectible import Collectible
 from typing import Dict, Generator, List, Optional, Tuple, Set
 from abc import ABC, abstractmethod
+from util import random_free_cell
 
 
 class State(ABC):
@@ -125,6 +126,9 @@ class SearchState(State):
             return
 
         self.agent.pos = self.path[self.path_index]
+        self.agent.maze.grid[self.agent.pos[0]][
+            self.agent.pos[1]
+        ].contains_agent = False
         self.path_index += 1
 
     def zero_heuristic(self, pos: tuple[int, int]) -> int:
@@ -210,20 +214,25 @@ class SearchState(State):
         return self.agent.maze.grid[row][col].cost
 
 
-class Agent:
-    """Search agent which inhabits the maze"""
+class Agent(ABC):
+    """Base class for an agent which inhabits the maze"""
 
-    def __init__(self, maze, start: Tuple[int, int]) -> None:
+    def __init__(self, maze, pos: Optional[Tuple[int, int]] = None) -> None:
         self.maze = maze
-        self.pos = start  # (row, col)
-        self.state: State = IdleState(self)
 
+        if pos is None:
+            pos = random_free_cell(maze)
+
+        self.pos: Tuple[int, int] = pos
+
+        self.maze.grid[self.pos[0]][self.pos[1]].contains_agent = True
+        self.state: State = IdleState(self)
         self.step_delay = 3  # moves every n frames, higher n = slower movement
         self.frame_counter = 0
 
         # Visual settings
         self.size = maze.cell_size
-        self.color = (50, 50, 200)
+        self.color = (255, 255, 0)
         self.radius = self.size // 2 - 2  # small padding inside the cell
 
     def set_state(self, new_state: State):
@@ -239,6 +248,18 @@ class Agent:
         center_y = r * self.size + self.size // 2
 
         pygame.draw.circle(screen, self.color, (center_x, center_y), self.radius)
+
+
+class Player(Agent):
+    def __init__(self, maze, start=None):
+        super().__init__(maze, start)
+        self.color = (50, 50, 200)
+
+
+class Enemy(Agent):
+    def __init__(self, maze, start=None):
+        super().__init__(maze, start)
+        self.color = (200, 50, 50)
 
 
 class IdleState(State):
