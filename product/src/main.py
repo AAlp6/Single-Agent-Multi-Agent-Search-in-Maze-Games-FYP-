@@ -11,6 +11,7 @@ from agent import (
     AStarState,
     GreedyState,
     IdleState,
+    WanderState,
 )
 from collectible import Collectible
 
@@ -185,7 +186,7 @@ class Simulator(Scene):
         self.enemies = []
         for _ in range(3):
             enemy = Enemy(self.maze)
-            enemy.set_state(IdleState(enemy))
+            enemy.set_state(WanderState(enemy))
             self.enemies.append(enemy)
 
     def run(self) -> None:

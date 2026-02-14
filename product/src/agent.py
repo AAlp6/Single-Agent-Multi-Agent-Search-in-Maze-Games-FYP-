@@ -1,11 +1,9 @@
-import pygame
-import heapq
-import time
+import pygame, heapq, time, random
 from collections import deque
 from collectible import Collectible
 from typing import Dict, Generator, List, Optional, Tuple, Set
 from abc import ABC, abstractmethod
-from util import random_free_cell
+from util import random_free_cell, get_neighbours
 
 
 class State(ABC):
@@ -191,20 +189,6 @@ class SearchState(State):
             f"Time taken to find path = {elapsed:.4f}s"
         )
 
-    def get_neighbours(self, row: int, col: int) -> Generator:
-        """Returns neighbours that are two cells away"""
-
-        vectors: List[Tuple[int, int]] = [(1, 0), (-1, 0), (0, 1), (0, -1)]
-        for row_dir, col_dir in vectors:
-            next_row, next_col = row + row_dir, col + col_dir
-
-            if (
-                1 <= next_row < self.agent.maze.rows - 1
-                and 1 <= next_col < self.agent.maze.cols - 1
-                and not self.agent.maze.grid[next_row][next_col].is_wall
-            ):
-                yield (next_row, next_col)
-
     def has_reached(self, collectible: Collectible) -> bool:
         return self.agent.pos == collectible.pos
 
@@ -259,6 +243,7 @@ class Player(Agent):
 class Enemy(Agent):
     def __init__(self, maze, start=None):
         super().__init__(maze, start)
+        self.step_delay = 10
         self.color = (200, 50, 50)
 
 
@@ -267,6 +252,33 @@ class IdleState(State):
 
     def run(self):
         pass
+
+
+class WanderState(State):
+    def __init__(self, agent):
+        super().__init__(agent)
+
+    def run(self):
+        self.agent.frame_counter += 1
+        if self.agent.frame_counter < self.agent.step_delay:
+            return
+        self.agent.frame_counter = 0
+
+        neighbours = list(get_neighbours(self.agent.maze, *self.agent.pos))
+        if not neighbours:
+            return
+
+        new_pos = random.choice(neighbours)
+
+        r, c = self.agent.pos
+        self.agent.maze.grid[r][c].contains_agent = False
+
+        # Move agent
+        self.agent.pos = new_pos
+
+        # Set new cell
+        r, c = new_pos
+        self.agent.maze.grid[r][c].contains_agent = True
 
 
 class DFSState(SearchState):
@@ -289,7 +301,7 @@ class DFSState(SearchState):
             self.construct_path(current)
             return
 
-        for n in self.get_neighbours(*current):
+        for n in get_neighbours(self.agent.maze, *current):
             if n in self.visited:
                 continue
             self.visited.add(n)
@@ -318,7 +330,7 @@ class BFSState(SearchState):
             self.construct_path(current)
             return
 
-        for n in self.get_neighbours(*current):
+        for n in get_neighbours(self.agent.maze, *current):
             if n in self.visited:
                 continue
 
@@ -352,7 +364,7 @@ class UCSState(SearchState):
             self.construct_path(current)
             return
 
-        for n in self.get_neighbours(*current):
+        for n in get_neighbours(self.agent.maze, *current):
             new_cost = cost + self.movement_cost(n)
 
             # Check if the path to the neighbor is better than any previously found
@@ -397,7 +409,7 @@ class AStarState(SearchState):
             self.construct_path(current)
             return
 
-        for n in self.get_neighbours(*current):
+        for n in get_neighbours(self.agent.maze, *current):
             new_g = self.total_cost[current] + self.movement_cost(n)
 
             if n not in self.total_cost or new_g < self.total_cost[n]:
@@ -445,7 +457,7 @@ class GreedyState(SearchState):
             self.construct_path(current)
             return
 
-        for n in self.get_neighbours(*current):
+        for n in get_neighbours(self.agent.maze, *current):
             if n in self.visited:
                 continue
 
