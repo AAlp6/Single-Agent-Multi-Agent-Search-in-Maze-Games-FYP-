@@ -1,3 +1,10 @@
+# Week 21 (Beginning 09/02/2026)
+- Worked on third final deliverable (Reflex agent vs opponents):
+    - Created two child classes of Agent: "Player" and "Enemy".
+    - Created a state called 'WanderState' to implement some basic movement for the enemy agents:
+        - First version chooses a random neighbouring cell to move to, though it is often that the cell it just came from is picked. 
+- Created a function to randomly place the agents in the maze.
+
 # Week 20 (Beginning 02/02/2026)
 - Completed first final deliverable (A* search with two heuristics):
     - Completed base A* algorithm (zero heuristic).
