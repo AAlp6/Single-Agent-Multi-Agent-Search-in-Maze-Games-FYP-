@@ -1,5 +1,5 @@
 import random
-from typing import Tuple, Generator, List, Tuple, Set
+from typing import Tuple, Generator, List, Tuple
 
 
 def random_free_cell(maze) -> Tuple[int, int]:

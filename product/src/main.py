@@ -113,7 +113,7 @@ class Menu(Scene):
                 200,
                 60,
                 "Small Maze",
-                lambda: self.create_maze(15, 15, 30, 3, 5, 1),
+                lambda: self.create_maze(15, 15, 30, 10, 10, 5),
             ),
             Button(
                 300,
@@ -121,7 +121,7 @@ class Menu(Scene):
                 200,
                 60,
                 "Medium Maze",
-                lambda: self.create_maze(25, 25, 25, 5, 10, 3),
+                lambda: self.create_maze(25, 25, 25, 15, 20, 15),
             ),
             Button(
                 550,
@@ -129,7 +129,7 @@ class Menu(Scene):
                 200,
                 60,
                 "Large Maze",
-                lambda: self.create_maze(35, 35, 20, 10, 15, 5),
+                lambda: self.create_maze(35, 35, 20, 20, 30, 25),
             ),
         ]
 
@@ -171,20 +171,21 @@ class Simulator(Scene):
         self.maze_surface = pygame.Surface(screen.get_size())
         self.maze_surface.fill((50, 50, 50))
 
-        # free_cells = [
-        #     (row, col)
-        #     for row in range(maze.rows)
-        #     for col in range(maze.cols)
-        #     if not maze.grid[row][col].is_wall
-        # ]
+        free_cells = [
+            (row, col)
+            for row in range(maze.rows)
+            for col in range(maze.cols)
+            if not maze.grid[row][col].is_wall
+        ]
 
-        self.collectibles: list[Collectible] = [Collectible(maze) for _ in range(10)]
+        self.collectibles: list[Collectible] = [
+            Collectible(maze) for _ in range(len(free_cells) - 3)
+        ]
 
-        self.player = Player(self.maze)
-        self.player.set_state(GreedyState(self.player, self.collectibles))
-
+        self.player = Player(self.maze, GreedyState, None, self.collectibles)
+ 
         self.enemies = []
-        for _ in range(3):
+        for _ in range(2):
             enemy = Enemy(self.maze)
             enemy.set_state(WanderState(enemy))
             self.enemies.append(enemy)
@@ -197,11 +198,11 @@ class Simulator(Scene):
             if not collectible.collected:
                 collectible.draw(self.screen)
 
-        self.player.state.run()
+        self.player.run(self.enemies, self.collectibles)
         self.player.draw(self.screen)
 
         for enemy in self.enemies:
-            enemy.state.run()
+            enemy.run()
             enemy.draw(self.screen)
 
         # exit when all collected
