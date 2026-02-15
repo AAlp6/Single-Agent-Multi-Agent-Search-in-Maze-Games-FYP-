@@ -1,8 +1,12 @@
 # Week 21 (Beginning 09/02/2026)
-- Worked on third final deliverable (Reflex agent vs opponents):
+- Worked on third final deliverable (Reflex agent vs opponents:
     - Created two child classes of Agent: "Player" and "Enemy".
     - Created a state called 'WanderState' to implement some basic movement for the enemy agents:
         - First version chooses a random neighbouring cell to move to, though it is often that the cell it just came from is picked. 
+    - Evolved the player agent to become a _reflex agent_, the agent now uses perceive -> decide -> execute and switches between states rather than _just_ searching.
+    - Create a state called 'AvoidState' to move the player agent a cell away from an enemy agent to a safe position:
+        - Problematic if the enemy agent is blocking a one-way path with an objective. 
+        - Could be improved by using line-of-sight rather than a danger radius.
 - Created a function to randomly place the agents in the maze.
 
 # Week 20 (Beginning 02/02/2026)
