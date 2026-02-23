@@ -178,9 +178,7 @@ class Simulator(Scene):
             if not maze.grid[row][col].is_wall
         ]
 
-        self.collectibles: list[Collectible] = [
-            Collectible(maze) for _ in range(3)
-        ]
+        self.collectibles: list[Collectible] = [Collectible(maze) for _ in range(3)]
 
         self.player = Player(self.maze, GreedyState, None, self.collectibles)
 

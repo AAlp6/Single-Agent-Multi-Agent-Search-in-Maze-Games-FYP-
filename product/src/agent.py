@@ -82,6 +82,9 @@ class SearchState(State):
             heapq.heappush(self.prio_queue, (0, self.agent.pos))
             self.total_cost = {self.agent.pos: 0}
 
+            if hasattr(self, "heuristic") and self.heuristic == self.bfs_heuristic:
+                self.distance_map = self.bfs_distance_map()
+
         self.finished = False
 
     def collect_if_present(self):
@@ -163,9 +166,14 @@ class SearchState(State):
             for goal_row, goal_col in (c.pos for c in remaining)
         )
 
-    def bfs_distance_map(self, start):
-        queue = deque([start])
-        dist = {start: 0}
+    def bfs_distance_map(self):
+        queue = deque()
+        dist = {}
+
+        # Start BFS from all remaining collectibles
+        for c in self.remaining():
+            queue.append(c.pos)
+            dist[c.pos] = 0
 
         while queue:
             current = queue.popleft()
@@ -173,6 +181,7 @@ class SearchState(State):
                 if n not in dist:
                     dist[n] = dist[current] + 1
                     queue.append(n)
+
         return dist
 
     def bfs_heuristic(self, pos: tuple[int, int]) -> int:
@@ -553,7 +562,7 @@ class GreedyState(SearchState):
             self.heuristic = self.weighted_manhattan
         elif heuristic == "bfs_heuristic":
             self.heuristic = self.bfs_heuristic
-            self.distance_map = self.bfs_distance_map(self.agent.pos)
+            self.distance_map = self.bfs_distance_map()
         elif heuristic == "zero":
             self.heuristic = self.zero_heuristic
         else:
