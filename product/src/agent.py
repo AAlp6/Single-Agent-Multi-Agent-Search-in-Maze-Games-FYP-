@@ -1,7 +1,7 @@
 import pygame, heapq, time, random
 from collections import deque
 from collectible import Collectible
-from typing import Dict, List, Optional, Tuple, Set
+from typing import Dict, List, Optional, Tuple, Set, Callable
 from abc import ABC, abstractmethod
 from util import random_free_cell, get_neighbours
 from dataclasses import dataclass
@@ -163,6 +163,22 @@ class SearchState(State):
             for goal_row, goal_col in (c.pos for c in remaining)
         )
 
+    def bfs_distance_map(self, start):
+        queue = deque([start])
+        dist = {start: 0}
+
+        while queue:
+            current = queue.popleft()
+            for n in get_neighbours(self.agent.maze, *current):
+                if n not in dist:
+                    dist[n] = dist[current] + 1
+                    queue.append(n)
+        return dist
+
+    def bfs_heuristic(self, pos: tuple[int, int]) -> int:
+        return self.distance_map.get(pos, float("inf"))
+        # return min(self.distance_map[c.pos] for c in self.remaining())
+
     def construct_path(self, end: Tuple[int, int]) -> None:
         """Creates the most optimal path which was found"""
         path: List[Tuple[int, int]] = []
@@ -262,17 +278,23 @@ class Player(Agent):
         self.color = (50, 50, 200)
         self.last_percept = None
         self.search_algo = search_algo
+        self.set_state(self.search_algo(self))
 
     def perceive(self, enemies, collectibles, danger_radius=1) -> Percept:
+
         row, col = self.pos
 
-        visible_enemies = [
-            e.pos
-            for e in enemies
-            if abs(e.pos[0] - row) + abs(e.pos[1] - col) <= danger_radius
-        ]
+        visible_enemies = []
+
+        if enemies:
+            visible_enemies = [
+                e.pos
+                for e in enemies
+                if abs(e.pos[0] - row) + abs(e.pos[1] - col) <= danger_radius
+            ]
 
         remaining_collectibles = [c.pos for c in collectibles if not c.collected]
+
         self.last_percept = Percept(visible_enemies, remaining_collectibles)
 
         return self.last_percept
@@ -465,16 +487,22 @@ class AStarState(SearchState):
     def __init__(
         self,
         agent: Agent,
-        heuristic: str = "weighted_manhattan",
+        heuristic: str = "bfs_heuristic",
     ):
         super().__init__(agent)
         self.prio_queue: list[tuple[int, tuple[int, int]]] = []
-        self.total_cost: dict[tuple[int, int], int] = {}  # g_cost
+        heapq.heappush(self.prio_queue, (0, self.agent.pos))
+
+        self.total_cost: dict[tuple[int, int], int] = {self.agent.pos: 0}  # g_cost
+        self.heuristic: Callable[[tuple[int, int]], int] = self.zero_heuristic
 
         if heuristic == "manhattan":
             self.heuristic = self.manhattan
         elif heuristic == "weighted_manhattan":
             self.heuristic = self.weighted_manhattan
+        elif heuristic == "bfs_heuristic":
+            self.heuristic = self.bfs_heuristic
+            self.distance_map = self.bfs_distance_map(self.agent.pos)
         elif heuristic == "zero":
             self.heuristic = self.zero_heuristic
         else:
@@ -510,18 +538,22 @@ class GreedyState(SearchState):
     def __init__(
         self,
         agent: Agent,
-        heuristic: str = "weighted_manhattan",
+        heuristic: str = "bfs_heuristic",
     ):
         super().__init__(agent)
         self.prio_queue: list[tuple[int, tuple[int, int]]] = []
         heapq.heappush(self.prio_queue, (0, agent.pos))
 
         self.visited: Set[Tuple[int, int]] = {agent.pos}
+        self.heuristic: Callable[[tuple[int, int]], int] = self.zero_heuristic
 
         if heuristic == "manhattan":
             self.heuristic = self.manhattan
         elif heuristic == "weighted_manhattan":
             self.heuristic = self.weighted_manhattan
+        elif heuristic == "bfs_heuristic":
+            self.heuristic = self.bfs_heuristic
+            self.distance_map = self.bfs_distance_map(self.agent.pos)
         elif heuristic == "zero":
             self.heuristic = self.zero_heuristic
         else:

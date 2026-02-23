@@ -179,11 +179,11 @@ class Simulator(Scene):
         ]
 
         self.collectibles: list[Collectible] = [
-            Collectible(maze) for _ in range(len(free_cells) - 3)
+            Collectible(maze) for _ in range(3)
         ]
 
         self.player = Player(self.maze, GreedyState, None, self.collectibles)
- 
+
         self.enemies = []
         for _ in range(2):
             enemy = Enemy(self.maze)
