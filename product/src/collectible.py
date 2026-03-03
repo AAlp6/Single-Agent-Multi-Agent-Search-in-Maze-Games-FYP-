@@ -1,4 +1,3 @@
-import random
 import pygame
 from typing import Optional, Tuple
 from util import random_free_cell

@@ -12,6 +12,7 @@ class Cell:
     visited: bool = False
     in_final_path: bool = False
     contains_collectible: bool = False
+    contains_agent: bool = False
 
 
 class Maze:
