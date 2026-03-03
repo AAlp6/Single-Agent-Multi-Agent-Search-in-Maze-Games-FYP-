@@ -186,7 +186,6 @@ class SearchState(State):
 
     def bfs_heuristic(self, pos: tuple[int, int]) -> int:
         return self.distance_map.get(pos, float("inf"))
-        # return min(self.distance_map[c.pos] for c in self.remaining())
 
     def construct_path(self, end: Tuple[int, int]) -> None:
         """Creates the most optimal path which was found"""
@@ -511,7 +510,7 @@ class AStarState(SearchState):
             self.heuristic = self.weighted_manhattan
         elif heuristic == "bfs_heuristic":
             self.heuristic = self.bfs_heuristic
-            self.distance_map = self.bfs_distance_map(self.agent.pos)
+            self.distance_map = self.bfs_distance_map()
         elif heuristic == "zero":
             self.heuristic = self.zero_heuristic
         else:

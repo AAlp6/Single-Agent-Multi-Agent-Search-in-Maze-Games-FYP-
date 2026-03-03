@@ -113,7 +113,7 @@ class Menu(Scene):
                 200,
                 60,
                 "Small Maze",
-                lambda: self.create_maze(15, 15, 30, 10, 10, 5),
+                lambda: self.create_maze(15, 15, 30, 13, 5, 1),
             ),
             Button(
                 300,
@@ -143,7 +143,7 @@ class Menu(Scene):
         v_slow_cells: int,
     ) -> None:
         """Generates a maze and switches to the maze scene"""
-        maze = Maze(self.screen, rows, cols, cell_size)
+        maze = Maze(self.screen, rows, cols, cell_size, 50)
         maze.generate(1, 1)
         maze.remove_walls(walls_to_remove)
         maze.add_cell_costs(slow_cells, v_slow_cells)
@@ -180,7 +180,7 @@ class Simulator(Scene):
 
         self.collectibles: list[Collectible] = [Collectible(maze) for _ in range(3)]
 
-        self.player = Player(self.maze, GreedyState, None, self.collectibles)
+        self.player = Player(self.maze, GreedyState, (1,1), self.collectibles)
 
         self.enemies = []
         for _ in range(2):
