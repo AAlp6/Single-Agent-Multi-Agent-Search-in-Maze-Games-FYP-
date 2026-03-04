@@ -62,7 +62,7 @@ class SearchState(State):
 
         self.visited = {self.agent.pos}
 
-        # Clear visited flags for visualization
+        # Clear visited flags for visualisation
         for row in self.agent.maze.grid:
             for cell in row:
                 cell.visited = False
@@ -109,25 +109,32 @@ class SearchState(State):
             self.finished = True
             return
 
-        # If standing on a collectible, collect it and restart search
+        # If standing on collectible, collect & restart search
         if self.collect_if_present():
             self.reset_search()
             return
 
-        # Walk down existing path
-        if self.path and self.path_index < len(self.path):
-            self.step()
-            return
-
         # Expand search toward current target
-        self.expand_node()
+        while not self.finished and not self.path:
+            self.expand_node()
+
+        # Otherwise, walk (animate) agent down existing path
+        if self.path_index < len(self.path):
+            self.step()
 
     def step(self) -> None:
         """Move the agent one position down the path"""
-        self.agent.pos = self.path[self.path_index]
-        self.agent.maze.grid[self.agent.pos[0]][
-            self.agent.pos[1]
-        ].contains_agent = False
+        old_row, old_col = self.agent.pos
+        new_row, new_col = self.path[self.path_index]
+
+        # Clear old cell
+        self.agent.maze.grid[old_row][old_col].contains_agent = False
+
+        # Move
+        self.agent.pos = (new_row, new_col)
+
+        # Mark new cell
+        self.agent.maze.grid[new_row][new_col].contains_agent = True
         self.path_index += 1
 
     def zero_heuristic(self, pos: tuple[int, int]) -> int:
@@ -241,10 +248,6 @@ class Agent(ABC):
         self.maze.grid[self.pos[0]][self.pos[1]].contains_agent = True
         self.state: State = IdleState(self)
 
-        # Animation/speed settings
-        self.step_delay = 0  # moves every n frames, higher n = slower movement
-        self.frame_counter = 0
-
         # Visual settings
         self.size = maze.cell_size
         self.color = (255, 255, 0)
@@ -318,7 +321,6 @@ class Player(Agent):
 class Enemy(Agent):
     def __init__(self, maze, start=None):
         super().__init__(maze, start)
-        self.step_delay = 100
         self.color = (200, 50, 50)
 
 

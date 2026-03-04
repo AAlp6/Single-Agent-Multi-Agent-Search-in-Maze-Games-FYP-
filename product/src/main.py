@@ -54,7 +54,6 @@ class SceneManager:
 
             self.current_scene.run(deltaTime)
             pygame.display.flip()
-            # CLOCK.tick(FPS)
 
 
 class Button:
@@ -169,13 +168,15 @@ class Simulator(Scene):
         self.screen = screen
         self.manager = manager
         self.maze = maze
-
         self.maze_surface = pygame.Surface(screen.get_size())
         self.maze_surface.fill((50, 50, 50))
-
         self.agent_index = 0  # 0 = player, 1..N = enemies
+
         self.turn_timer = 0
-        self.turn_delay = 100  # frames per turn (controls speed)
+        self.turn_delay = 100  # ms per turn (controls speed of agent movement)
+
+        self.enemy_count = 3
+        self.collectible_count = 3
 
         # free_cells = [
         #     (row, col)
@@ -184,15 +185,20 @@ class Simulator(Scene):
         #     if not maze.grid[row][col].is_wall
         # ]
 
-        self.collectibles: list[Collectible] = [Collectible(maze) for _ in range(3)]
+        self.collectibles: list[Collectible] = [
+            Collectible(maze) for _ in range(self.collectible_count)
+        ]
 
         self.player = Player(self.maze, GreedyState, (1, 1), self.collectibles)
 
         self.enemies = []
-        for _ in range(2):
+        for _ in range(self.enemy_count):
             enemy = Enemy(self.maze)
             enemy.set_state(WanderState(enemy))
             self.enemies.append(enemy)
+
+        if self.enemy_count >= 1:
+            self.turn_delay /= self.enemy_count
 
     def execute_turn(self):
         # Player turn
@@ -217,10 +223,8 @@ class Simulator(Scene):
 
         # Turn logic
         self.turn_timer += deltaTime
-
         if self.turn_timer >= self.turn_delay:
-            # self.turn_timer = 0
-            self.execute_turn()  #
+            self.execute_turn()
             self.turn_timer -= self.turn_delay
 
         # Draw agents and collectibles
@@ -232,12 +236,13 @@ class Simulator(Scene):
         for enemy in self.enemies:
             enemy.draw(self.screen)
 
-        # exit when all collected
+        # Exit when all collected
         if self.player.state.finished:
             print("All collectibles collected, ending simulation")
             pygame.time.wait(1000)
             self.manager.set_scene(Menu(self.screen, self.manager))
 
+        # Keyboard events
         keys = pygame.key.get_pressed()
         if keys[pygame.K_ESCAPE]:
             # Return to menu
