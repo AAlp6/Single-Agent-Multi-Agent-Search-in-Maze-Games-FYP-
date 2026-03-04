@@ -19,7 +19,7 @@ pygame.init()
 WIDTH, HEIGHT = 1000, 750
 SCREEN: pygame.Surface = pygame.display.set_mode((WIDTH, HEIGHT))
 CLOCK: pygame.time.Clock = pygame.time.Clock()
-FPS: int = 30
+FPS: int = 60
 FONT: pygame.font.Font = pygame.font.SysFont("Arial", 40)
 
 
@@ -27,7 +27,7 @@ class Scene(ABC):
     """Abstract base class for scenes"""
 
     @abstractmethod
-    def run(self) -> None:
+    def run(self, deltaTime: float) -> None:
         """Process the scene's events"""
         pass
 
@@ -45,14 +45,16 @@ class SceneManager:
     def run(self) -> None:
         # Keep window open
         while True:
+            deltaTime = CLOCK.tick(FPS)  # milliseconds since last frame
+
             for event in pygame.event.get():
                 if event.type == pygame.QUIT:
                     pygame.quit()
                     sys.exit()
 
-            self.current_scene.run()
+            self.current_scene.run(deltaTime)
             pygame.display.flip()
-            CLOCK.tick(FPS)
+            # CLOCK.tick(FPS)
 
 
 class Button:
@@ -149,7 +151,7 @@ class Menu(Scene):
         maze.add_cell_costs(slow_cells, v_slow_cells)
         self.manager.set_scene(Simulator(self.screen, self.manager, maze))
 
-    def run(self) -> None:
+    def run(self, deltaTime=None) -> None:
         self.screen.fill((50, 50, 50))
         for button in self.buttons:
             button.process(self.screen)
@@ -171,16 +173,20 @@ class Simulator(Scene):
         self.maze_surface = pygame.Surface(screen.get_size())
         self.maze_surface.fill((50, 50, 50))
 
-        free_cells = [
-            (row, col)
-            for row in range(maze.rows)
-            for col in range(maze.cols)
-            if not maze.grid[row][col].is_wall
-        ]
+        self.agent_index = 0  # 0 = player, 1..N = enemies
+        self.turn_timer = 0
+        self.turn_delay = 100  # frames per turn (controls speed)
+
+        # free_cells = [
+        #     (row, col)
+        #     for row in range(maze.rows)
+        #     for col in range(maze.cols)
+        #     if not maze.grid[row][col].is_wall
+        # ]
 
         self.collectibles: list[Collectible] = [Collectible(maze) for _ in range(3)]
 
-        self.player = Player(self.maze, GreedyState, (1,1), self.collectibles)
+        self.player = Player(self.maze, GreedyState, (1, 1), self.collectibles)
 
         self.enemies = []
         for _ in range(2):
@@ -188,19 +194,42 @@ class Simulator(Scene):
             enemy.set_state(WanderState(enemy))
             self.enemies.append(enemy)
 
-    def run(self) -> None:
+    def execute_turn(self):
+        # Player turn
+        if self.agent_index == 0:
+            self.player.run(self.enemies, self.collectibles)
+
+        # Enemy turn(s)
+        else:
+            enemy = self.enemies[self.agent_index - 1]
+            enemy.run()
+
+        # Move to next agent
+        self.agent_index += 1
+
+        # Loop back
+        if self.agent_index > len(self.enemies):
+            self.agent_index = 0
+
+    def run(self, deltaTime: float) -> None:
         self.screen.blit(self.maze_surface, (0, 0))
         self.maze.draw(self.maze_surface)
 
+        # Turn logic
+        self.turn_timer += deltaTime
+
+        if self.turn_timer >= self.turn_delay:
+            # self.turn_timer = 0
+            self.execute_turn()  #
+            self.turn_timer -= self.turn_delay
+
+        # Draw agents and collectibles
         for collectible in self.collectibles:
             if not collectible.collected:
                 collectible.draw(self.screen)
 
-        self.player.run(self.enemies, self.collectibles)
         self.player.draw(self.screen)
-
         for enemy in self.enemies:
-            enemy.run()
             enemy.draw(self.screen)
 
         # exit when all collected

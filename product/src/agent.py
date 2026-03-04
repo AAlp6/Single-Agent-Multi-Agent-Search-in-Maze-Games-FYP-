@@ -124,15 +124,6 @@ class SearchState(State):
 
     def step(self) -> None:
         """Move the agent one position down the path"""
-        # Animation pacing
-        self.agent.frame_counter += 1
-        if self.agent.frame_counter < self.agent.step_delay:
-            return
-        self.agent.frame_counter = 0
-
-        if self.path_index >= len(self.path):
-            return
-
         self.agent.pos = self.path[self.path_index]
         self.agent.maze.grid[self.agent.pos[0]][
             self.agent.pos[1]
@@ -251,7 +242,7 @@ class Agent(ABC):
         self.state: State = IdleState(self)
 
         # Animation/speed settings
-        self.step_delay = 3  # moves every n frames, higher n = slower movement
+        self.step_delay = 0  # moves every n frames, higher n = slower movement
         self.frame_counter = 0
 
         # Visual settings
@@ -327,7 +318,7 @@ class Player(Agent):
 class Enemy(Agent):
     def __init__(self, maze, start=None):
         super().__init__(maze, start)
-        self.step_delay = 10
+        self.step_delay = 100
         self.color = (200, 50, 50)
 
 
@@ -345,11 +336,6 @@ class WanderState(State):
         super().__init__(agent)
 
     def run(self):
-        self.agent.frame_counter += 1
-        if self.agent.frame_counter < self.agent.step_delay:
-            return
-        self.agent.frame_counter = 0
-
         neighbours = list(get_neighbours(self.agent.maze, *self.agent.pos))
         if not neighbours:
             return
