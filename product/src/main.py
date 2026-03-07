@@ -12,6 +12,7 @@ from agent import (
     GreedyState,
     IdleState,
     WanderState,
+    MinimaxState,
 )
 from collectible import Collectible
 

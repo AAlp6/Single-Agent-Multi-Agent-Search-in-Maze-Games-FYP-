@@ -1,5 +1,6 @@
 import pygame, heapq, time, random
 from collections import deque
+from itertools import product
 from collectible import Collectible
 from typing import Dict, List, Optional, Tuple, Set, Callable
 from abc import ABC, abstractmethod
@@ -120,21 +121,12 @@ class SearchState(State):
 
         # Otherwise, walk (animate) agent down existing path
         if self.path_index < len(self.path):
-            self.step()
+            self.follow_path()
 
-    def step(self) -> None:
+    def follow_path(self) -> None:
         """Move the agent one position down the path"""
-        old_row, old_col = self.agent.pos
-        new_row, new_col = self.path[self.path_index]
-
-        # Clear old cell
-        self.agent.maze.grid[old_row][old_col].contains_agent = False
-
-        # Move
-        self.agent.pos = (new_row, new_col)
-
-        # Mark new cell
-        self.agent.maze.grid[new_row][new_col].contains_agent = True
+        new_cell = self.path[self.path_index]
+        self.agent.move(new_cell)
         self.path_index += 1
 
     def zero_heuristic(self, pos: tuple[int, int]) -> int:
@@ -242,9 +234,7 @@ class Agent(ABC):
             pos = random_free_cell(maze)
 
         self.pos: Tuple[int, int] = pos
-
         self.collectibles = collectibles if collectibles is not None else []
-
         self.maze.grid[self.pos[0]][self.pos[1]].contains_agent = True
         self.state: State = IdleState(self)
 
@@ -252,6 +242,14 @@ class Agent(ABC):
         self.size = maze.cell_size
         self.color = (255, 255, 0)
         self.radius = self.size // 2 - 2  # small padding inside the cell
+
+    def move(self, new_cell: Tuple[int, int]):
+        row, col = self.pos
+        self.maze.grid[row][col].contains_agent = False
+
+        # Move to chosen cell
+        self.pos = new_cell
+        self.maze.grid[self.pos[0]][self.pos[1]].contains_agent = True
 
     def set_state(self, new_state: State):
         self.state = new_state
@@ -261,10 +259,8 @@ class Agent(ABC):
 
     def draw(self, screen: pygame.Surface) -> None:
         r, c = self.pos
-
         center_x = c * self.size + self.size // 2
         center_y = r * self.size + self.size // 2
-
         pygame.draw.circle(screen, self.color, (center_x, center_y), self.radius)
 
 
@@ -280,12 +276,11 @@ class Player(Agent):
         self.color = (50, 50, 200)
         self.last_percept = None
         self.search_algo = search_algo
+        self.enemies_ref: List = []  # Reference to enemy list for MinimaxState
         self.set_state(self.search_algo(self))
 
     def perceive(self, enemies, collectibles, danger_radius=1) -> Percept:
-
         row, col = self.pos
-
         visible_enemies = []
 
         if enemies:
@@ -302,17 +297,18 @@ class Player(Agent):
         return self.last_percept
 
     def decide(self, percept):
-        # If enemies are nearby, switch to AvoidState
+        # If enemies are nearby, switch to MinimaxState for adversarial planning
         if percept.enemies:
-            if not isinstance(self.state, AvoidState):
-                self.set_state(AvoidState(self))
+            if not isinstance(self.state, MinimaxState):
+                self.set_state(MinimaxState(self, self.enemies_ref, self.collectibles))
             return
 
-        # Otherwise search
+        # Otherwise search for collectibles
         if not isinstance(self.state, SearchState):
             self.set_state(self.search_algo(self))
 
     def run(self, enemies, collectibles):
+        self.enemies_ref = enemies  # Keep reference for MinimaxState
         curr_percept = self.perceive(enemies, collectibles)
         self.decide(curr_percept)
         self.state.run()
@@ -342,17 +338,8 @@ class WanderState(State):
         if not neighbours:
             return
 
-        new_pos = random.choice(neighbours)
-
-        r, c = self.agent.pos
-        self.agent.maze.grid[r][c].contains_agent = False
-
-        # Move agent
-        self.agent.pos = new_pos
-
-        # Set new cell
-        r, c = new_pos
-        self.agent.maze.grid[r][c].contains_agent = True
+        new_cell = random.choice(neighbours)
+        self.agent.move(new_cell)
 
 
 class AvoidState(State):
@@ -372,16 +359,139 @@ class AvoidState(State):
             # Return the safest cell according to Manhattan distance (furthest manhattan distance from enemy)
             return min(abs(pos[0] - row) + abs(pos[1] - col) for row, col in enemies)
 
-        best = max(neighbours, key=safety_score)
-
-        row, col = self.agent.pos
-        self.agent.maze.grid[row][col].contains_agent = False
-
         # Move the agent to the safest neigbouring cell
-        self.agent.pos = best
+        best_cell = max(neighbours, key=safety_score)
+        self.agent.move(best_cell)
 
-        row, col = best
-        self.agent.maze.grid[row][col].contains_agent = True
+
+class MinimaxState(State):
+    """Adversarial decision-making algorithm.
+    Player agent (maximiser) tries to move towards collectibles while staying
+    alive. Enemies (minimisers) are assumed to play optimally against the
+    player. The game tree is explored to a certain depth and leaf nodes
+    are scored with a heuristic evaluation function.
+    """
+
+    def __init__(
+        self,
+        agent: "Agent",
+        enemies: List,
+        collectibles: List[Collectible],
+        max_depth: int = 4,
+    ) -> None:
+        super().__init__(agent)
+        self.enemies = enemies
+        self.collectibles = collectibles
+        self.max_depth = max_depth
+
+    def evaluate(
+        self,
+        player_pos: Tuple[int, int],
+        enemy_pos_list: List[Tuple[int, int]],
+    ) -> float:
+        """Heuristic score for a game state.
+
+        Positive values favour the player, negative values
+        favour the enemies.
+
+        1. Distance to nearest uncollected collectible  (lower = better)
+        2. Distance from nearest enemy                  (higher = better)
+        3. Number of collectibles already collected      (higher = better)
+        """
+        score: float = 0.0
+
+        # Collectible proximity (incentivise collection)
+        remaining = [c.pos for c in self.collectibles if not c.collected]
+        if remaining:
+            min_collectible_dist = min(
+                abs(player_pos[0] - r) + abs(player_pos[1] - c) for r, c in remaining
+            )
+            score -= min_collectible_dist * 2  # closer = higher score
+
+        # Enemy proximity (incentivise survival)
+        if enemy_pos_list:
+            min_enemy_dist = min(
+                abs(player_pos[0] - r) + abs(player_pos[1] - c)
+                for r, c in enemy_pos_list
+            )
+            if min_enemy_dist == 0:
+                score -= 1000  # touching enemy
+            else:
+                score += min_enemy_dist * 3  # further from enemies = safer
+
+        # Collectible scoring
+        collected_count = sum(1 for c in self.collectibles if c.collected)
+        score += collected_count * 50
+
+        return score
+
+    def minimax(
+        self,
+        player_pos: Tuple[int, int],
+        enemy_positions: List[Tuple[int, int]],
+        depth: int,
+        is_maximising: bool,
+    ) -> float:
+        """Recursively evaluate the game tree.
+        Maximising plies correspond to the player's turn; minimising plies
+        correspond to the enemies' combined turn.
+        """
+
+        if depth == 0:
+            return self.evaluate(player_pos, enemy_positions)
+
+        maze = self.agent.maze
+
+        if is_maximising:
+            # Player's turn (maximise)
+            player_moves = list(get_neighbours(maze, *player_pos))
+
+            if not player_moves:
+                return self.evaluate(player_pos, enemy_positions)
+
+            max_eval = float("-inf")
+            for move in player_moves:
+                eval_score = self.minimax(move, enemy_positions, depth - 1, False)
+                max_eval = max(max_eval, eval_score)
+            return max_eval
+
+        else:
+            # Enemies' turn (minimise)
+            # List of possible moves for every enemy
+            enemy_move_sets = [
+                list(get_neighbours(maze, *epos)) or [epos]  # stay if stuck
+                for epos in enemy_positions
+            ]
+
+            min_eval = float("inf")
+            # For every combination in the cartesian product
+            for combo in product(*enemy_move_sets):
+                new_enemy_positions = list(combo)
+                eval_score = self.minimax(
+                    player_pos, new_enemy_positions, depth - 1, True
+                )
+                min_eval = min(min_eval, eval_score)
+            return min_eval
+
+    def best_move(self) -> Tuple[int, int]:
+        """Evaluate every valid player move and return the best."""
+        maze = self.agent.maze
+        player_pos = self.agent.pos
+        enemy_positions = [e.pos for e in self.enemies]
+
+        best_score = float("-inf")
+        best_move = player_pos  # stay in place (fallback)
+
+        for move in get_neighbours(maze, *player_pos):
+            score = self.minimax(move, enemy_positions, self.max_depth - 1, False)
+            if score > best_score:
+                best_score = score
+                best_move = move
+
+        return best_move
+
+    def run(self) -> None:
+        self.agent.move(self.best_move())
 
 
 class DFSState(SearchState):
