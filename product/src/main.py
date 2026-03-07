@@ -178,13 +178,7 @@ class Simulator(Scene):
 
         self.enemy_count = 3
         self.collectible_count = 3
-
-        # free_cells = [
-        #     (row, col)
-        #     for row in range(maze.rows)
-        #     for col in range(maze.cols)
-        #     if not maze.grid[row][col].is_wall
-        # ]
+        self.player_alive = True
 
         self.collectibles: list[Collectible] = [
             Collectible(maze) for _ in range(self.collectible_count)
@@ -201,7 +195,17 @@ class Simulator(Scene):
         if self.enemy_count >= 1:
             self.turn_delay /= self.enemy_count
 
+    def check_collision(self) -> bool:
+        """Returns True if an enemy occupies the same cell as the player."""
+        for enemy in self.enemies:
+            if enemy.pos == self.player.pos:
+                return True
+        return False
+
     def execute_turn(self):
+        if not self.player_alive:
+            return
+
         # Player turn
         if self.agent_index == 0:
             self.player.run(self.enemies, self.collectibles)
@@ -210,6 +214,11 @@ class Simulator(Scene):
         else:
             enemy = self.enemies[self.agent_index - 1]
             enemy.run()
+
+        # Check for collision after every agent's move
+        if self.check_collision():
+            self.player_alive = False
+            return
 
         # Move to next agent
         self.agent_index += 1
@@ -237,9 +246,17 @@ class Simulator(Scene):
         for enemy in self.enemies:
             enemy.draw(self.screen)
 
+        # Return to menu if player was caught
+        if not self.player_alive:
+            print("Player was caught by an enemy! Ending game.")
+            pygame.display.flip()
+            pygame.time.wait(1000)
+            self.manager.set_scene(Menu(self.screen, self.manager))
+            return
+
         # Exit when all collected
         if self.player.state.finished:
-            print("All collectibles collected, ending simulation")
+            print("All collectibles collected! Ending game.")
             pygame.time.wait(1000)
             self.manager.set_scene(Menu(self.screen, self.manager))
 

@@ -4,7 +4,7 @@ from itertools import product
 from collectible import Collectible
 from typing import Dict, List, Optional, Tuple, Set, Callable
 from abc import ABC, abstractmethod
-from util import random_free_cell, get_neighbours
+from util import random_free_cell, get_neighbours, line_of_sight
 from dataclasses import dataclass
 
 
@@ -279,16 +279,13 @@ class Player(Agent):
         self.enemies_ref: List = []  # Reference to enemy list for MinimaxState
         self.set_state(self.search_algo(self))
 
-    def perceive(self, enemies, collectibles, danger_radius=1) -> Percept:
-        row, col = self.pos
-        visible_enemies = []
+    def perceive(self, enemies, collectibles, sight_range: int = 5) -> Percept:
+        """Detect enemies using line-of-sight."""
+        visible_cells = line_of_sight(self.maze, self.pos, sight_range)
 
+        visible_enemies = []
         if enemies:
-            visible_enemies = [
-                e.pos
-                for e in enemies
-                if abs(e.pos[0] - row) + abs(e.pos[1] - col) <= danger_radius
-            ]
+            visible_enemies = [e.pos for e in enemies if e.pos in visible_cells]
 
         remaining_collectibles = [c.pos for c in collectibles if not c.collected]
 
