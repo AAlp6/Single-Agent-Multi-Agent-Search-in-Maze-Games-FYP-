@@ -325,18 +325,53 @@ class IdleState(State):
 
 
 class WanderState(State):
-    """Randomly patrol agent through maze"""
+    """Patrol enemy through maze. Generate a short random path, follow it, idle, repeat."""
+
+    path_length = 10  # steps in each generated path
+    idle_time = 1.0  # seconds to pause after completing a path
 
     def __init__(self, agent):
         super().__init__(agent)
+        self._path: List[Tuple[int, int]] = []
+        self._path_index: int = 0
+        self._idling: bool = False
+        self._idle_until: float = 0.0
+        self._generate_path()
 
-    def run(self):
-        neighbours = list(get_neighbours(self.agent.maze, *self.agent.pos))
-        if not neighbours:
+    def _generate_path(self) -> None:
+        """Build a random walk of up to path_length steps from current position."""
+        path = []
+        pos = self.agent.pos
+        visited = {pos}
+        for _ in range(self.path_length):
+            neighbours = [
+                n for n in get_neighbours(self.agent.maze, *pos) if n not in visited
+            ]
+            if not neighbours:
+                neighbours = list(
+                    get_neighbours(self.agent.maze, *pos)
+                )  # allow revisit if stuck
+
+            pos = random.choice(neighbours)
+            visited.add(pos)
+            path.append(pos)
+        self._path = path
+        self._path_index = 0
+        self._idling = False
+
+    def run(self) -> None:
+        if self._idling:
+            if time.perf_counter() >= self._idle_until:
+                self._generate_path()
             return
 
-        new_cell = random.choice(neighbours)
-        self.agent.move(new_cell)
+        if self._path_index >= len(self._path):
+            self._idling = True
+            self._idle_until = time.perf_counter() + self.idle_time
+            return
+
+        self.agent.move(self._path[self._path_index])
+        self._path_index += 1
 
 
 class AvoidState(State):
