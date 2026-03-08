@@ -1,5 +1,6 @@
 import random
-from typing import Tuple, Generator, List, Tuple, Set
+from collections import deque
+from typing import Tuple, Generator, List, Set, Dict
 
 
 def random_free_cell(maze) -> Tuple[int, int]:
@@ -58,3 +59,26 @@ def line_of_sight(
             visible.add((next_row, next_col))
 
     return visible
+
+
+def bfs_distance_map(
+    maze, sources: List[Tuple[int, int]]
+) -> Dict[Tuple[int, int], int]:
+    """Returns a dictionary mapping every reachable cell
+    to the distance from the nearest source."""
+    queue: deque[Tuple[int, int]] = deque()
+    dist: Dict[Tuple[int, int], int] = {}
+
+    # Start BFS from all remaining sources
+    for src in sources:
+        queue.append(src)
+        dist[src] = 0
+
+    while queue:
+        current = queue.popleft()
+        for n in get_neighbours(maze, *current):
+            if n not in dist:
+                dist[n] = dist[current] + 1
+                queue.append(n)
+
+    return dist

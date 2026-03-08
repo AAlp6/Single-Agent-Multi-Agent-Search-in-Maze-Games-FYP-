@@ -4,7 +4,7 @@ from itertools import product
 from collectible import Collectible
 from typing import Dict, List, Optional, Tuple, Set, Callable
 from abc import ABC, abstractmethod
-from util import random_free_cell, get_neighbours, line_of_sight
+from util import random_free_cell, get_neighbours, line_of_sight, bfs_distance_map
 from dataclasses import dataclass
 
 
@@ -49,8 +49,8 @@ class SearchState(State):
         """Performs the node expansion step"""
         pass
 
-    def remaining(self) -> list[Collectible]:
-        return [c for c in self.collectibles if not c.collected]
+    def remaining_positions(self) -> list[Collectible]:
+        return [c.pos for c in self.collectibles if not c.collected]
 
     def all_collected(self) -> bool:
         return all(c.collected for c in self.collectibles)
@@ -84,7 +84,9 @@ class SearchState(State):
             self.total_cost = {self.agent.pos: 0}
 
             if hasattr(self, "heuristic") and self.heuristic == self.bfs_heuristic:
-                self.distance_map = self.bfs_distance_map()
+                self.distance_map = bfs_distance_map(
+                    self.agent.maze, self.remaining_positions()
+                )
 
         self.finished = False
 
@@ -155,24 +157,6 @@ class SearchState(State):
             (abs(row - goal_row) + abs(col - goal_col)) * min_cost
             for goal_row, goal_col in (c.pos for c in remaining)
         )
-
-    def bfs_distance_map(self):
-        queue = deque()
-        dist = {}
-
-        # Start BFS from all remaining collectibles
-        for c in self.remaining():
-            queue.append(c.pos)
-            dist[c.pos] = 0
-
-        while queue:
-            current = queue.popleft()
-            for n in get_neighbours(self.agent.maze, *current):
-                if n not in dist:
-                    dist[n] = dist[current] + 1
-                    queue.append(n)
-
-        return dist
 
     def bfs_heuristic(self, pos: tuple[int, int]) -> int:
         return self.distance_map.get(pos, float("inf"))
@@ -277,6 +261,9 @@ class Player(Agent):
         self.last_percept = None
         self.search_algo = search_algo
         self.enemies_ref: List = []  # Reference to enemy list for MinimaxState
+        self.cached_target: Optional[Tuple[int, int]] = (
+            None  # Reference to a targetted collectible ()
+        )
         self.set_state(self.search_algo(self))
 
     def perceive(self, enemies, collectibles, sight_range: int = 5) -> Percept:
@@ -288,16 +275,25 @@ class Player(Agent):
             visible_enemies = [e.pos for e in enemies if e.pos in visible_cells]
 
         remaining_collectibles = [c.pos for c in collectibles if not c.collected]
-
         self.last_percept = Percept(visible_enemies, remaining_collectibles)
-
         return self.last_percept
 
     def decide(self, percept):
         # If enemies are nearby, switch to MinimaxState for adversarial planning
         if percept.enemies:
             if not isinstance(self.state, MinimaxState):
-                self.set_state(MinimaxState(self, self.enemies_ref, self.collectibles))
+                self.cached_target = self.state.path[
+                    -1
+                ]  # Cache the collectible it was heading to
+
+                self.set_state(
+                    MinimaxState(
+                        self,
+                        self.enemies_ref,
+                        self.collectibles,
+                        cached_target=self.cached_target,
+                    )
+                )
             return
 
         # Otherwise search for collectibles
@@ -410,11 +406,32 @@ class MinimaxState(State):
         enemies: List,
         collectibles: List[Collectible],
         max_depth: int = 4,
+        cached_target: Optional[Tuple[int, int]] = None,
     ) -> None:
         super().__init__(agent)
         self.enemies = enemies
         self.collectibles = collectibles
         self.max_depth = max_depth
+        self.cached_target = cached_target
+
+        # Precompute BFS distance maps (O(1) lookup during evaluate)
+        remaining = [c.pos for c in self.collectibles if not c.collected]
+        self.collectible_dist_map = (
+            bfs_distance_map(agent.maze, remaining) if remaining else {}
+        )
+
+        self.target_dist_map = {}
+        if self.cached_target is not None:
+            still_valid = any(
+                c.pos == self.cached_target and not c.collected
+                for c in self.collectibles
+            )
+            if still_valid:
+                self.target_dist_map = bfs_distance_map(
+                    agent.maze, [self.cached_target]
+                )
+            else:
+                self.cached_target = None
 
     def evaluate(
         self,
@@ -426,34 +443,47 @@ class MinimaxState(State):
         Positive values favour the player, negative values
         favour the enemies.
 
-        1. Distance to nearest uncollected collectible  (lower = better)
-        2. Distance from nearest enemy                  (higher = better)
-        3. Number of collectibles already collected      (higher = better)
+        1. Distance to nearest uncollected collectible using BFS look-up (lower = better)
+        2. Distance from nearest enemy using manhattan distance (higher = better)
+        3. Number of collectibles already collected (higher = better)
+        4. Cached target bonus (move towards the cached search goal)
+        5. Cell cost penalty (penalise expensive terrain)
         """
         score: float = 0.0
 
-        # Collectible proximity (incentivise collection)
-        remaining = [c.pos for c in self.collectibles if not c.collected]
-        if remaining:
-            min_collectible_dist = min(
-                abs(player_pos[0] - r) + abs(player_pos[1] - c) for r, c in remaining
-            )
-            score -= min_collectible_dist * 2  # closer = higher score
+        # 1. Collectible proximity (wall-aware BFS distance)
+        if self.collectible_dist_map:
+            dist = self.collectible_dist_map.get(player_pos)
+            if dist is not None:
+                score -= dist * 2
+            else:
+                score -= 200  # unreachable (fallback)
 
-        # Enemy proximity (incentivise survival)
+        # 2. Enemy proximity (Manhattan — enemy positions change during recursion)
         if enemy_pos_list:
             min_enemy_dist = min(
                 abs(player_pos[0] - r) + abs(player_pos[1] - c)
                 for r, c in enemy_pos_list
             )
             if min_enemy_dist == 0:
-                score -= 1000  # touching enemy
+                score -= 1000
             else:
-                score += min_enemy_dist * 3  # further from enemies = safer
+                score += min_enemy_dist * 3
 
-        # Collectible scoring
+        # 3. Collection progress
         collected_count = sum(1 for c in self.collectibles if c.collected)
         score += collected_count * 50
+
+        # 4. Cached target bonus (incentivise moving toward the collectible the agent was approaching)
+        if self.target_dist_map:
+            target_dist = self.target_dist_map.get(player_pos)
+            if target_dist is not None:
+                score -= target_dist * 1
+
+        # 5. Cell cost penalty
+        cell_cost = self.agent.maze.grid[player_pos[0]][player_pos[1]].cost
+        if cell_cost > 1:
+            score -= cell_cost * 0.5
 
         return score
 
@@ -640,7 +670,9 @@ class AStarState(SearchState):
             self.heuristic = self.weighted_manhattan
         elif heuristic == "bfs_heuristic":
             self.heuristic = self.bfs_heuristic
-            self.distance_map = self.bfs_distance_map()
+            self.distance_map = bfs_distance_map(
+                self.agent.maze, self.remaining_positions()
+            )
         elif heuristic == "zero":
             self.heuristic = self.zero_heuristic
         else:
@@ -691,7 +723,9 @@ class GreedyState(SearchState):
             self.heuristic = self.weighted_manhattan
         elif heuristic == "bfs_heuristic":
             self.heuristic = self.bfs_heuristic
-            self.distance_map = self.bfs_distance_map()
+            self.distance_map = bfs_distance_map(
+                self.agent.maze, self.remaining_positions()
+            )
         elif heuristic == "zero":
             self.heuristic = self.zero_heuristic
         else:
