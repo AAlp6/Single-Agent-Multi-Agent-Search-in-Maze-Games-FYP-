@@ -1,8 +1,28 @@
+# Week 22, 23, & 24 (Beginning 16/02/2026)
+- Worked on fourth final deliverable (Adversarial Minimax search):
+    - Changed the way the simulation was run from concurrent (each agent moving at its own pace) to turn-based (player -> agent1 -> agent 2 -> player -> ...). 
+    - Removed animation pacing from each agent and replaced it with delta time for each scene. 
+        - Using delta time means that there is only one synchronished clock which is not dependant on frame rate/animation times, leading to improved system stability and more accurate search results.
+    - More agents = lower turn frequency, which gives the visual appearance of the game running on lower FPS. 
+        - Solved by scaling delay time between each frame with number of agents.
+    - Instead of using each turn to expand nodes for search,  changed system implementation to execute an entire (complete) search in a single turn, meaning search times are no longer skewed by animation timing (and the player agent does not sit still as enemies approach).
+
+    - Added the MinimaxState to model the adversarial decision making. Although functional, some factors were limiting it; some being: aimless enemy movement (although the algorithm plans assumes the best enemy moves), small detection radius vs line-of-sight, no consequence for being caught. Solved by adding:
+        - Updated WanderState. Instead of random aimless movement, create a small path, follow, idle, repeat.
+
+        - Adapted perceive in player agent to use line-of-sight to look for enemy agents, being able to see a number of cells forward in four cardinal directions. This means the agent no longer sees enemies through walls.
+        - Added 'kill' functionality to end the game if the player is caught by an enemy (via collision).
+
+- Updated WanderState, instead of random aimless movement, create a small path, follow, idle, repeat.
+
+
+
 # Week 21 (Beginning 09/02/2026)
 - Worked on third final deliverable (Reflex agent vs opponents:
     - Created two child classes of Agent: "Player" and "Enemy".
     - Created a state called 'WanderState' to implement some basic movement for the enemy agents:
         - First version chooses a random neighbouring cell to move to, though it is often that the cell it just came from is picked. 
+
     - Evolved the player agent to become a _reflex agent_, the agent now uses perceive -> decide -> execute and switches between states rather than _just_ searching.
     - Create a state called 'AvoidState' to move the player agent a cell away from an enemy agent to a safe position:
         - Problematic if the enemy agent is blocking a one-way path with an objective. 
@@ -11,9 +31,10 @@
 
 # Week 20 (Beginning 02/02/2026)
 - Completed first final deliverable (A* search with two heuristics):
+
     - Completed base A* algorithm (zero heuristic).
     - Completed the first heuristic, Manhattan.
-    - Completed the second heuristic, Weighted Manhattan.
+    - Completed the second heuristic, BFS distance map.
     - Created a model where there is a collectible in all four corners of the maze.
 - Created and finished second final deliverable (Greedy search):
     - Created a model where there is a collectible in every cell of the maze.
@@ -36,6 +57,7 @@
 
 # Week 18 (Beginning 19/01/2026)
 - Created an experiment branch to conduct experiments e.g. between searches.
+
 - One problem with experiments was the speed at which they would be run (as animating each run would spend more time executing and require more resources), this was solved by removing the GUI entirely.
 - Wrote code to save results of runs for graphing.
 - Added methods to support multi-collectible (objective) searches.
@@ -43,6 +65,7 @@
 
 # Week 12 (Beginning 08/12/2025)
 - Changed the DFSState to be a search rather than a traversal to make it consistent with the other graph searches.
+
 - Problem with primitive obsession and tight coupling regarding cells. 
     - Solved by moving all cell attributes into their own class 'cell' and refactored all functions which use it.
 - Moved 'get_neighbours' and 'has_reached' function into search state as other agent states may not need them.
@@ -51,6 +74,7 @@
 # Week 11 (Beginning 01/12/2025)
 - Third meeting with supervisor.
 - Changed BFS, originally planned for it to work spontaneously (the agent moves as it computes a path, no sitting). BFS now computes the shortest path _prior_ to movement.
+
 - Completed third early deliverable (Uniform-cost search):
     - The problem with the 'perfect mazes' (mazes with no loops) was that since there were no rejoining branches, there would be only one solution to reach each collectible. 
         Because there were no alternative paths, each search would effectively result in the same paths. In UCS this would become a 
@@ -66,6 +90,8 @@
 - Finished DFS for second early deliverable.
 - Refactored Agent to use states (state design pattern) for each type of search
 - Wrote code for the BFS search, needed to consider how to implement it:
+
+
     - Should the agent discover multiple paths at once (i.e. move down multiple branches)? - For now I've chosen that it can only discover one path. 
     - Should the agent compute the path before moving, or should it discover the path as it navigates? - For now I've chosen the latter.
     - Should the agent's vision be dependant on orientation (e.g. can only see the wall in front of it)? - For now, I've left the agent operating without orientation.
@@ -74,7 +100,7 @@
 # Week 9 (Beginning 17/11/2025)
 - Continued working on second early deliverable:
     - Fixing problem where the agent was passing through walls and appeared to be following a different maze structure to the one drawn.
-        - The error stemmed from the fact my code was drawing the maze every frame, this was fixed by moving it to the init so the maze is pre-rendered (and a small bug in the draw function)
+    - The error stemmed from the fact my code was drawing the maze every frame, this was fixed by moving it to the init so the maze is pre-rendered (and a small bug in the draw function)
 
 # Week 7 & 8 (Beginning 03/11/2025)
 - Working on second early deliverable (implementing single agent and simple navigation using DFS/BFS):
@@ -91,6 +117,7 @@
 # Week 5 (Beginning 20/10/2025)
 - Continued writing code for first early deliverable:
     - Wrote a function to (procedurally) generate a maze using Depth-First-Search (DFS).
+
         - Was initially going to use a set of three predefined mazes (small, medium, and large)
         - Discovered that procedurally generated mazes (with the addition of seeds) would allow for much more varied results in my experiments.
     - Wrote a function to draw the generated maze in Pygame.
