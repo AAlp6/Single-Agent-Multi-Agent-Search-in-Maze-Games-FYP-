@@ -1,4 +1,4 @@
-import pygame, sys
+import pygame, sys, random
 from typing import Callable, List, Optional, Tuple
 from abc import ABC, abstractmethod
 from maze import Maze
@@ -145,7 +145,8 @@ class Menu(Scene):
         v_slow_cells: int,
     ) -> None:
         """Generates a maze and switches to the maze scene"""
-        maze = Maze(self.screen, rows, cols, cell_size, 50)
+        seed = random.randint(0, 999999)
+        maze = Maze(self.screen, rows, cols, cell_size, seed)
         maze.generate(1, 1)
         maze.remove_walls(walls_to_remove)
         maze.add_cell_costs(slow_cells, v_slow_cells)
@@ -194,6 +195,11 @@ class Simulator(Scene):
 
         if self.enemy_count >= 1:
             self.turn_delay /= self.enemy_count
+
+        print(self.maze.seed)
+        print(f"Player start: {self.player.pos}")
+        print(f"Enemies: {self.enemy_count}, Collectibles: {self.collectible_count}")
+        print(f"Collectible positions: {[c.pos for c in self.collectibles]}")
 
     def check_collision(self) -> bool:
         """Returns True if an enemy occupies the same cell as the player."""

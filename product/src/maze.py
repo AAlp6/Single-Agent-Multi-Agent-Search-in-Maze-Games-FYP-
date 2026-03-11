@@ -34,7 +34,10 @@ class Maze:
         self.grid: List[List[Cell]] = [
             [Cell(r, c) for c in range(cols)] for r in range(rows)
         ]
-        self.seed = random.seed(seed)  # Set seed if provided
+
+        # Set seed if provided
+        self.seed = seed
+        random.seed(seed)
 
     def generate(self, row: int, col: int) -> None:
         """Generates a maze using DFS"""

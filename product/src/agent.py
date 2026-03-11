@@ -282,9 +282,9 @@ class Player(Agent):
         # If enemies are nearby, switch to MinimaxState for adversarial planning
         if percept.enemies:
             if not isinstance(self.state, MinimaxState):
-                self.cached_target = self.state.path[
-                    -1
-                ]  # Cache the collectible it was heading to
+                # Only cache if non-empty (i.e. still planning or haven't found a path yet)
+                if self.state.path:
+                    self.cached_target = self.state.path[-1]
 
                 self.set_state(
                     MinimaxState(
