@@ -2,9 +2,8 @@ import pygame, sys, random
 from typing import Callable, List, Optional, Tuple
 from abc import ABC, abstractmethod
 from maze import Maze
-from agent import (
-    Player,
-    Enemy,
+from agent import Player, Enemy
+from states import (
     DFSState,
     BFSState,
     UCSState,

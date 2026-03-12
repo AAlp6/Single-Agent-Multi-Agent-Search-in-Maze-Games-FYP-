@@ -1,6 +1,6 @@
 import pygame
 from typing import Optional, Tuple
-from util import random_free_cell
+from maze import random_free_cell
 
 
 class Collectible:

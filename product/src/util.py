@@ -1,19 +1,5 @@
-import random
 from collections import deque
 from typing import Tuple, Generator, List, Set, Dict
-
-
-def random_free_cell(maze) -> Tuple[int, int]:
-    """Returns a random cell if the position is not a wall and does not have a collectible"""
-    free_cells = [
-        (row, col)
-        for row in range(maze.rows)
-        for col in range(maze.cols)
-        if not maze.grid[row][col].is_wall
-        and not maze.grid[row][col].contains_collectible
-        and not maze.grid[row][col].contains_agent
-    ]
-    return random.choice(free_cells)
 
 
 def get_neighbours(maze, row: int, col: int) -> Generator:
