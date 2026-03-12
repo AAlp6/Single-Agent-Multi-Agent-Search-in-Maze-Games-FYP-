@@ -60,10 +60,9 @@ class SearchState(State):
         self.path = []
         self.path_index = 0
         self.start_time = time.perf_counter()
-
         self.visited = {self.agent.pos}
 
-        # Clear visited flags for visualisation
+        # Clear previous visited flags for visualisation
         for row in self.agent.maze.grid:
             for cell in row:
                 cell.visited = False
@@ -261,9 +260,6 @@ class Player(Agent):
         self.last_percept = None
         self.search_algo = search_algo
         self.enemies_ref: List = []  # Reference to enemy list for MinimaxState
-        self.cached_target: Optional[Tuple[int, int]] = (
-            None  # Reference to a targetted collectible ()
-        )
         self.set_state(self.search_algo(self))
 
     def perceive(self, enemies, collectibles, sight_range: int = 5) -> Percept:
@@ -279,21 +275,10 @@ class Player(Agent):
         return self.last_percept
 
     def decide(self, percept):
-        # If enemies are nearby, switch to MinimaxState for adversarial planning
+        # If enemies are nearby, switch to avoid state for evasion
         if percept.enemies:
-            if not isinstance(self.state, MinimaxState):
-                # Only cache if non-empty (i.e. still planning or haven't found a path yet)
-                if self.state.path:
-                    self.cached_target = self.state.path[-1]
-
-                self.set_state(
-                    MinimaxState(
-                        self,
-                        self.enemies_ref,
-                        self.collectibles,
-                        cached_target=self.cached_target,
-                    )
-                )
+            if not isinstance(self.state, AvoidState):
+                self.set_state(AvoidState(self))
             return
 
         # Otherwise search for collectibles
@@ -392,98 +377,152 @@ class AvoidState(State):
         self.agent.move(best_cell)
 
 
-class MinimaxState(State):
+class MinimaxState(SearchState):
     """Adversarial decision-making algorithm.
     Player agent (maximiser) tries to move towards collectibles while staying
     alive. Enemies (minimisers) are assumed to play optimally against the
     player. The game tree is explored to a certain depth and leaf nodes
     are scored with a heuristic evaluation function.
+
+    Each turn, the full game tree is expanded to find the best immediate move.
+    Line-of-sight filtering is applied once at the root (best_move); inside
+    the tree all known enemies persist for the full search depth.
     """
+
+    # Evaluation constants
+    COLLECTIBLE_DIST_WEIGHT: float = 3.0
+    COLLECTIBLE_UNREACHABLE_PENALTY: float = -200.0
+    COLLECTION_BONUS: float = 100.0
+    DEATH_PENALTY: float = -1000.0
+    DANGER_PENALTY: float = -50.0
+    DANGER_RADIUS: int = 2
+    ENEMY_DIST_WEIGHT: float = 3.0
+    COLLECTION_PROGRESS_WEIGHT: float = 50.0
 
     def __init__(
         self,
         agent: "Agent",
-        enemies: List,
-        collectibles: List[Collectible],
         max_depth: int = 4,
-        cached_target: Optional[Tuple[int, int]] = None,
     ) -> None:
         super().__init__(agent)
-        self.enemies = enemies
-        self.collectibles = collectibles
-        self.max_depth = max_depth
-        self.cached_target = cached_target
 
-        # Precompute BFS distance maps (O(1) lookup during evaluate)
-        remaining = [c.pos for c in self.collectibles if not c.collected]
-        self.collectible_dist_map = (
-            bfs_distance_map(agent.maze, remaining) if remaining else {}
+        # BFS distance maps recomputed after collection / each turn
+        self.collectible_map: Dict[Tuple[int, int], int] = {}
+        self.enemy_map: Dict[Tuple[int, int], int] = {}
+        self.collected_count: int = 0
+        self.expanded: Set[Tuple[int, int]] = set()
+        self.update_map()
+        self.max_depth: int = max_depth
+
+    def update_map(self) -> None:
+        """Recompute BFS distance map from all uncollected collectibles."""
+        remaining_collectibles = self.remaining_positions()
+
+        self.collectible_map = (
+            bfs_distance_map(self.agent.maze, remaining_collectibles)
+            if remaining_collectibles
+            else {}
         )
 
-        self.target_dist_map = {}
-        if self.cached_target is not None:
-            still_valid = any(
-                c.pos == self.cached_target and not c.collected
-                for c in self.collectibles
-            )
-            if still_valid:
-                self.target_dist_map = bfs_distance_map(
-                    agent.maze, [self.cached_target]
-                )
-            else:
-                self.cached_target = None
+    def reset_search(self) -> None:
+        self.path = []
+        self.path_index = 0
+        self.finished = False
+        for row in self.agent.maze.grid:
+            for cell in row:
+                cell.visited = False
+                cell.in_final_path = False
+        self.update_map()
 
+    def expand_node(self) -> None:
+        """Expand the game tree and move a single-step (single cell choice)."""
+        # Clear previous visited flags for visualisation
+        for row in self.agent.maze.grid:
+            for cell in row:
+                cell.visited = False
+                cell.in_final_path = False
+
+        self.expanded = set()
+        move: Tuple[int, int] = self.best_move()
+
+        # Visualise all choices the maximiser explored
+        for row, col in self.expanded:
+            self.agent.maze.grid[row][col].visited = True
+
+        # Mark the chosen move as the "final path"
+        row, col = move
+        self.agent.maze.grid[row][col].in_final_path = True
+        self.path = [move]
+        self.path_index = 0
+
+    def run(self) -> None:
+        """Collect if a collectible is present, expand tree, and move (minimax cycle)."""
+        if self.all_collected():
+            self.finished = True
+            return
+
+        if self.collect_if_present():
+            self.reset_search()
+            return
+
+        # Minimax picks one move per turn
+        self.path = []
+        self.path_index = 0
+        self.expand_node()
+
+        if self.path_index < len(self.path):
+            self.follow_path()
+
+    # Game tree
     def evaluate(
         self,
         player_pos: Tuple[int, int],
         enemy_pos_list: List[Tuple[int, int]],
     ) -> float:
-        """Heuristic score for a game state.
+        """Heuristic score for a leaf node (state) of the game tree.
 
         Positive values favour the player, negative values
         favour the enemies.
 
         1. Distance to nearest uncollected collectible using BFS look-up (lower = better)
-        2. Distance from nearest enemy using manhattan distance (higher = better)
-        3. Number of collectibles already collected (higher = better)
-        4. Cached target bonus (move towards the cached search goal)
-        5. Cell cost penalty (penalise expensive terrain)
+        2. Immediate collection bonus (on a collectible = large bonus)
+        3. Distance from nearest enemy using BFS distance from root positions (higher = better)
+        4. Number of collectibles already collected (higher = better)
         """
         score: float = 0.0
 
         # 1. Collectible proximity (wall-aware BFS distance)
-        if self.collectible_dist_map:
-            dist = self.collectible_dist_map.get(player_pos)
+        if self.collectible_map:
+            dist: Optional[int] = self.collectible_map.get(player_pos)
             if dist is not None:
-                score -= dist * 2
+                score -= dist * self.COLLECTIBLE_DIST_WEIGHT
             else:
-                score -= 200  # unreachable (fallback)
+                score += self.COLLECTIBLE_UNREACHABLE_PENALTY
 
-        # 2. Enemy proximity (Manhattan — enemy positions change during recursion)
+        # 2. Collection bonus
+        if self.agent.maze.grid[player_pos[0]][player_pos[1]].contains_collectible:
+            score += self.COLLECTION_BONUS
+
+        # 3. Enemy proximity (BFS from root enemy positions) closer enemies are (disproportionately) worse.
         if enemy_pos_list:
-            min_enemy_dist = min(
-                abs(player_pos[0] - r) + abs(player_pos[1] - c)
-                for r, c in enemy_pos_list
-            )
-            if min_enemy_dist == 0:
-                score -= 1000
+            if self.enemy_map:
+                min_enemy_dist = self.enemy_map.get(player_pos, 999)
             else:
-                score += min_enemy_dist * 3
+                # Fallback to Manhattan if no map (no visible enemies at root)
+                min_enemy_dist = min(
+                    abs(player_pos[0] - r) + abs(player_pos[1] - c)
+                    for r, c in enemy_pos_list
+                )
 
-        # 3. Collection progress
-        collected_count = sum(1 for c in self.collectibles if c.collected)
-        score += collected_count * 50
+            if min_enemy_dist == 0:
+                score += self.DEATH_PENALTY
+            elif min_enemy_dist <= self.DANGER_RADIUS:
+                score += self.DANGER_PENALTY
+            else:
+                score += min_enemy_dist * self.ENEMY_DIST_WEIGHT
 
-        # 4. Cached target bonus (incentivise moving toward the collectible the agent was approaching)
-        if self.target_dist_map:
-            target_dist = self.target_dist_map.get(player_pos)
-            if target_dist is not None:
-                score -= target_dist * 1
-
-        # 5. Cell cost penalty
-        cell_cost = self.agent.maze.grid[player_pos[0]][player_pos[1]].cost
-        if cell_cost > 1:
-            score -= cell_cost * 0.5
+        # 4. Collection progress (precomputed at root — constant during search)
+        score += self.collected_count * self.COLLECTION_PROGRESS_WEIGHT
 
         return score
 
@@ -494,10 +533,13 @@ class MinimaxState(State):
         depth: int,
         is_maximising: bool,
     ) -> float:
-        """Recursively evaluate the game tree.
+        """Recursively expand the game tree.
         Maximising plies correspond to the player's turn; minimising plies
         correspond to the enemies' combined turn.
         """
+        # Stop expanding when player reaches a collectible
+        if self.agent.maze.grid[player_pos[0]][player_pos[1]].contains_collectible:
+            return self.evaluate(player_pos, enemy_positions)
 
         if depth == 0:
             return self.evaluate(player_pos, enemy_positions)
@@ -505,30 +547,36 @@ class MinimaxState(State):
         maze = self.agent.maze
 
         if is_maximising:
-            # Player's turn (maximise)
-            player_moves = list(get_neighbours(maze, *player_pos))
+            # Track this player position as an expanded node
+            self.expanded.add(player_pos)
+
+            player_moves: List[Tuple[int, int]] = list(
+                get_neighbours(maze, *player_pos)
+            )
 
             if not player_moves:
                 return self.evaluate(player_pos, enemy_positions)
 
-            max_eval = float("-inf")
+            max_eval: float = float("-inf")
             for move in player_moves:
-                eval_score = self.minimax(move, enemy_positions, depth - 1, False)
+                eval_score: float = self.minimax(
+                    move, enemy_positions, depth - 1, False
+                )
                 max_eval = max(max_eval, eval_score)
             return max_eval
 
         else:
-            # Enemies' turn (minimise)
-            # List of possible moves for every enemy
-            enemy_move_sets = [
-                list(get_neighbours(maze, *epos)) or [epos]  # stay if stuck
-                for epos in enemy_positions
+            # Enemies' turn (minimise, but only visible enemies act)
+            if not enemy_positions:
+                return self.minimax(player_pos, [], depth - 1, True)
+
+            enemy_move_sets: List[List[Tuple[int, int]]] = [
+                list(get_neighbours(maze, *epos)) or [epos] for epos in enemy_positions
             ]
 
-            min_eval = float("inf")
-            # For every combination in the cartesian product
+            min_eval: float = float("inf")
             for combo in product(*enemy_move_sets):
-                new_enemy_positions = list(combo)
+                new_enemy_positions: List[Tuple[int, int]] = list(combo)
                 eval_score = self.minimax(
                     player_pos, new_enemy_positions, depth - 1, True
                 )
@@ -536,24 +584,43 @@ class MinimaxState(State):
             return min_eval
 
     def best_move(self) -> Tuple[int, int]:
-        """Evaluate every valid player move and return the best."""
-        maze = self.agent.maze
-        player_pos = self.agent.pos
-        enemy_positions = [e.pos for e in self.enemies]
+        """Expand the game tree and return the best immediate move.
 
-        best_score = float("-inf")
-        best_move = player_pos  # stay in place (fallback)
+        Line-of-sight is applied once at the root. In the tree, all known enemies persist for the full
+        search depth (so the player plans around them even if a
+        simulated move would lose sight).
+        """
+        maze = self.agent.maze
+        player_pos: Tuple[int, int] = self.agent.pos
+
+        all_enemies: List[Tuple[int, int]] = (
+            [e.pos for e in self.agent.enemies_ref] if self.agent.enemies_ref else []
+        )
+
+        # Discover visible enemies at root
+        visible_enemies: List[Tuple[int, int]] = []
+        if all_enemies:
+            visible_cells: Set[Tuple[int, int]] = line_of_sight(maze, player_pos, 5)
+            visible_enemies = [epos for epos in all_enemies if epos in visible_cells]
+
+        # Precompute enemy distances
+        self.enemy_map = (
+            bfs_distance_map(maze, visible_enemies) if visible_enemies else {}
+        )
+        self.collected_count = sum(1 for c in self.collectibles if c.collected)
+
+        best_score: float = float("-inf")
+        best_move: Tuple[int, int] = player_pos  # stay in place (fallback)
 
         for move in get_neighbours(maze, *player_pos):
-            score = self.minimax(move, enemy_positions, self.max_depth - 1, False)
+            score: float = self.minimax(
+                move, visible_enemies, self.max_depth - 1, False
+            )
             if score > best_score:
                 best_score = score
                 best_move = move
 
         return best_move
-
-    def run(self) -> None:
-        self.agent.move(self.best_move())
 
 
 class DFSState(SearchState):

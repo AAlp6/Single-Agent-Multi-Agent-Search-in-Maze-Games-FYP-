@@ -185,7 +185,7 @@ class Simulator(Scene):
             Collectible(maze) for _ in range(self.collectible_count)
         ]
 
-        self.player = Player(self.maze, GreedyState, (1, 1), self.collectibles)
+        self.player = Player(self.maze, MinimaxState, (1, 1), self.collectibles)
 
         self.enemies = []
         for _ in range(self.enemy_count):
@@ -196,7 +196,7 @@ class Simulator(Scene):
         if self.enemy_count >= 1:
             self.turn_delay /= self.enemy_count
 
-        print(self.maze.seed)
+        print(f"Maze seed: {self.maze.seed}")
         print(f"Player start: {self.player.pos}")
         print(f"Enemies: {self.enemy_count}, Collectibles: {self.collectible_count}")
         print(f"Collectible positions: {[c.pos for c in self.collectibles]}")
