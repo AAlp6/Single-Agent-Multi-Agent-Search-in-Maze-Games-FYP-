@@ -331,6 +331,117 @@ class MinimaxState(SearchState):
         return best_move
 
 
+class AlphaBetaState(MinimaxState):
+    """Minimax with alpha-beta pruning.
+    Prunes branches that cannot influence the final decision,
+    reducing the number of nodes evaluated without affecting the result.
+
+    Alpha = best score the maximiser can guarantee (lower bound).
+    Beta  = best score the minimiser can guarantee (upper bound).
+    When alpha >= beta, the remaining branches are pruned.
+    """
+
+    def best_move(self) -> Tuple[int, int]:
+        """Expand the game tree with alpha-beta pruning at the root."""
+        maze = self.agent.maze
+        player_pos: Tuple[int, int] = self.agent.pos
+
+        all_enemies: List[Tuple[int, int]] = (
+            [e.pos for e in self.agent.enemies_ref] if self.agent.enemies_ref else []
+        )
+
+        # Discover visible enemies at root
+        visible_enemies: List[Tuple[int, int]] = []
+        if all_enemies:
+            visible_cells: Set[Tuple[int, int]] = line_of_sight(maze, player_pos, 5)
+            visible_enemies = [epos for epos in all_enemies if epos in visible_cells]
+
+        # Precompute enemy distances
+        self.enemy_map = (
+            bfs_distance_map(maze, visible_enemies) if visible_enemies else {}
+        )
+        self.collected_count = sum(1 for c in self.collectibles if c.collected)
+
+        best_score: float = float("-inf")
+        best: Tuple[int, int] = player_pos
+        alpha: float = float("-inf")
+        beta: float = float("inf")
+
+        for move in get_neighbours(maze, *player_pos):
+            score: float = self.minimax(
+                move, visible_enemies, self.max_depth - 1, False, alpha, beta
+            )
+            if score > best_score:
+                best_score = score
+                best = move
+            alpha = max(alpha, best_score)
+
+        return best
+
+    def minimax(
+        self,
+        player_pos: Tuple[int, int],
+        enemy_positions: List[Tuple[int, int]],
+        depth: int,
+        is_maximising: bool,
+        alpha: float = float("-inf"),
+        beta: float = float("inf"),
+    ) -> float:
+        """Minimax with alpha-beta pruning.
+        Alpha and beta track the window of achievable scores.
+        Branches outside this window are pruned (cannot influence the final outcome).
+        """
+        # Stop expanding when player reaches a collectible
+        if self.agent.maze.grid[player_pos[0]][player_pos[1]].contains_collectible:
+            return self.evaluate(player_pos, enemy_positions)
+
+        if depth == 0:
+            return self.evaluate(player_pos, enemy_positions)
+
+        maze = self.agent.maze
+
+        if is_maximising:
+            self.expanded.add(player_pos)
+
+            player_moves: List[Tuple[int, int]] = list(
+                get_neighbours(maze, *player_pos)
+            )
+
+            if not player_moves:
+                return self.evaluate(player_pos, enemy_positions)
+
+            max_eval: float = float("-inf")
+            for move in player_moves:
+                eval_score: float = self.minimax(
+                    move, enemy_positions, depth - 1, False, alpha, beta
+                )
+                max_eval = max(max_eval, eval_score)
+                alpha = max(alpha, eval_score)
+                if beta <= alpha:
+                    break  # beta cutoff
+            return max_eval
+
+        else:
+            if not enemy_positions:
+                return self.minimax(player_pos, [], depth - 1, True, alpha, beta)
+
+            enemy_move_sets: List[List[Tuple[int, int]]] = [
+                list(get_neighbours(maze, *epos)) or [epos] for epos in enemy_positions
+            ]
+
+            min_eval: float = float("inf")
+            for combo in product(*enemy_move_sets):
+                new_enemy_positions: List[Tuple[int, int]] = list(combo)
+                eval_score = self.minimax(
+                    player_pos, new_enemy_positions, depth - 1, True, alpha, beta
+                )
+                min_eval = min(min_eval, eval_score)
+                beta = min(beta, eval_score)
+                if beta <= alpha:
+                    break  # alpha cutoff
+            return min_eval
+
+
 class DFSState(SearchState):
     """Depth-first graph search state"""
 
