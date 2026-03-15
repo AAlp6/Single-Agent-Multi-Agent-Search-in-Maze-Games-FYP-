@@ -442,6 +442,70 @@ class AlphaBetaState(MinimaxState):
             return min_eval
 
 
+class ExpectimaxState(MinimaxState):
+    """Minimax with chance nodes.
+    MIN is replaced by a chance node that computes the expected value (average) over all
+    enemy move combinations. Enemies are assumed to move suboptimally (at random) rather than optimally.
+    """
+
+    def minimax(
+        self,
+        player_pos: Tuple[int, int],
+        enemy_positions: List[Tuple[int, int]],
+        depth: int,
+        is_maximising: bool,
+    ) -> float:
+        """Recursively expand the game tree.
+        Chance plies compute the average score over all enemy move
+        combinations (uniform probability). MAX plies are identical to regular minimax
+        """
+
+        # Stop expanding when player reaches a collectible
+        if self.agent.maze.grid[player_pos[0]][player_pos[1]].contains_collectible:
+            return self.evaluate(player_pos, enemy_positions)
+
+        if depth == 0:
+            return self.evaluate(player_pos, enemy_positions)
+
+        maze = self.agent.maze
+
+        if is_maximising:
+            self.expanded.add(player_pos)
+
+            player_moves: List[Tuple[int, int]] = list(
+                get_neighbours(maze, *player_pos)
+            )
+
+            if not player_moves:
+                return self.evaluate(player_pos, enemy_positions)
+
+            max_eval: float = float("-inf")
+            for move in player_moves:
+                eval_score: float = self.minimax(
+                    move, enemy_positions, depth - 1, False
+                )
+                max_eval = max(max_eval, eval_score)
+            return max_eval
+
+        else:
+            # Chance node = expected value over enemy move combinations
+            if not enemy_positions:
+                return self.minimax(player_pos, [], depth - 1, True)
+
+            enemy_move_sets: List[List[Tuple[int, int]]] = [
+                list(get_neighbours(maze, *epos)) or [epos] for epos in enemy_positions
+            ]
+
+            total: float = 0.0
+            count: int = 0
+            for combo in product(*enemy_move_sets):
+                new_enemy_positions: List[Tuple[int, int]] = list(combo)
+                total += self.minimax(player_pos, new_enemy_positions, depth - 1, True)
+                count += 1
+
+            return total / count
+
+
 class DFSState(SearchState):
     """Depth-first graph search state"""
 

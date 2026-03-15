@@ -12,7 +12,8 @@ from states import (
     IdleState,
     WanderState,
     MinimaxState,
-    AlphaBetaState
+    AlphaBetaState,
+    ExpectimaxState
 )
 from collectible import Collectible
 
@@ -185,7 +186,7 @@ class Simulator(Scene):
             Collectible(maze) for _ in range(self.collectible_count)
         ]
 
-        self.player = Player(self.maze, AlphaBetaState, (1, 1), self.collectibles)
+        self.player = Player(self.maze, ExpectimaxState, (1, 1), self.collectibles)
 
         self.enemies = []
         for _ in range(self.enemy_count):
