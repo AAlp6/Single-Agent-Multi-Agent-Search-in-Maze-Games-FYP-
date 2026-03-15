@@ -1,3 +1,19 @@
+# Week 25 (09/03/2026)
+- Completed fourth final deliverable:
+    - Updated minimax to use BFS for distance of enemies as manhattan caused overestimation (since it doesn't take walls into account).
+    - Takes visible enemies into account (LOS is applied once at the root and inside the tree all known enemies persist for the full search depth. 
+    - Restructured minimax state to run as its own search (no state switching), now runs as a search algorithm like DFS etc.. 
+    - Removed target caching as it was redundant.
+
+- Completed fifth final deliverable:
+ - Added AlphaBetaState, inherits from minimax state and prunes branches which cannot affect the final decision.   
+
+- Completed sixth/last final deliverable:
+    - Added expectimaxState.
+
+- Restructured files, moved all states into their own file.
+
+
 # Week 22, 23, & 24 (Beginning 16/02/2026)
 - Worked on fourth final deliverable (Adversarial Minimax search):
     - Changed the way the simulation was run from concurrent (each agent moving at its own pace) to turn-based (player -> agent1 -> agent 2 -> player -> ...). 
