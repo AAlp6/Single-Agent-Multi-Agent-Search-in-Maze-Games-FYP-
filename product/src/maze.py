@@ -15,6 +15,19 @@ class Cell:
     contains_agent: bool = False
 
 
+def random_free_cell(maze) -> Tuple[int, int]:
+    """Returns a random cell if the position is not a wall and does not have a collectible"""
+    free_cells = [
+        (row, col)
+        for row in range(maze.rows)
+        for col in range(maze.cols)
+        if not maze.grid[row][col].is_wall
+        and not maze.grid[row][col].contains_collectible
+        and not maze.grid[row][col].contains_agent
+    ]
+    return random.choice(free_cells)
+
+
 class Maze:
     def __init__(
         self,
@@ -34,7 +47,10 @@ class Maze:
         self.grid: List[List[Cell]] = [
             [Cell(r, c) for c in range(cols)] for r in range(rows)
         ]
-        self.seed = random.seed(seed)  # Set seed if provided
+
+        # Set seed if provided
+        self.seed = seed
+        random.seed(seed)
 
     def generate(self, row: int, col: int) -> None:
         """Generates a maze using DFS"""

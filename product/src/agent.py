@@ -1,9 +1,9 @@
-import pygame, heapq, time, random
-from collections import deque
-from collectible import Collectible
-from typing import Dict, List, Optional, Tuple, Set, Callable
+import pygame, heapq, time
+from typing import Dict, List, Optional, Tuple
 from abc import ABC, abstractmethod
-from util import random_free_cell, get_neighbours
+from maze import random_free_cell
+from collectible import Collectible
+from util import bfs_distance_map
 from dataclasses import dataclass
 
 
@@ -48,8 +48,8 @@ class SearchState(State):
         """Performs the node expansion step"""
         pass
 
-    def remaining(self) -> list[Collectible]:
-        return [c for c in self.collectibles if not c.collected]
+    def remaining_positions(self) -> list[Collectible]:
+        return [c.pos for c in self.collectibles if not c.collected]
 
     def all_collected(self) -> bool:
         return all(c.collected for c in self.collectibles)
@@ -59,10 +59,9 @@ class SearchState(State):
         self.path = []
         self.path_index = 0
         self.start_time = time.perf_counter()
-
         self.visited = {self.agent.pos}
 
-        # Clear visited flags for visualization
+        # Clear previous visited flags for visualisation
         for row in self.agent.maze.grid:
             for cell in row:
                 cell.visited = False
@@ -83,7 +82,9 @@ class SearchState(State):
             self.total_cost = {self.agent.pos: 0}
 
             if hasattr(self, "heuristic") and self.heuristic == self.bfs_heuristic:
-                self.distance_map = self.bfs_distance_map()
+                self.distance_map = bfs_distance_map(
+                    self.agent.maze, self.remaining_positions()
+                )
 
         self.finished = False
 
@@ -109,34 +110,23 @@ class SearchState(State):
             self.finished = True
             return
 
-        # If standing on a collectible, collect it and restart search
+        # If standing on collectible, collect & restart search
         if self.collect_if_present():
             self.reset_search()
             return
 
-        # Walk down existing path
-        if self.path and self.path_index < len(self.path):
-            self.step()
-            return
-
         # Expand search toward current target
-        self.expand_node()
+        while not self.finished and not self.path:
+            self.expand_node()
 
-    def step(self) -> None:
+        # Otherwise, walk (animate) agent down existing path
+        if self.path_index < len(self.path):
+            self.follow_path()
+
+    def follow_path(self) -> None:
         """Move the agent one position down the path"""
-        # Animation pacing
-        self.agent.frame_counter += 1
-        if self.agent.frame_counter < self.agent.step_delay:
-            return
-        self.agent.frame_counter = 0
-
-        if self.path_index >= len(self.path):
-            return
-
-        self.agent.pos = self.path[self.path_index]
-        self.agent.maze.grid[self.agent.pos[0]][
-            self.agent.pos[1]
-        ].contains_agent = False
+        new_cell = self.path[self.path_index]
+        self.agent.move(new_cell)
         self.path_index += 1
 
     def zero_heuristic(self, pos: tuple[int, int]) -> int:
@@ -165,24 +155,6 @@ class SearchState(State):
             (abs(row - goal_row) + abs(col - goal_col)) * min_cost
             for goal_row, goal_col in (c.pos for c in remaining)
         )
-
-    def bfs_distance_map(self):
-        queue = deque()
-        dist = {}
-
-        # Start BFS from all remaining collectibles
-        for c in self.remaining():
-            queue.append(c.pos)
-            dist[c.pos] = 0
-
-        while queue:
-            current = queue.popleft()
-            for n in get_neighbours(self.agent.maze, *current):
-                if n not in dist:
-                    dist[n] = dist[current] + 1
-                    queue.append(n)
-
-        return dist
 
     def bfs_heuristic(self, pos: tuple[int, int]) -> int:
         return self.distance_map.get(pos, float("inf"))
@@ -244,20 +216,22 @@ class Agent(ABC):
             pos = random_free_cell(maze)
 
         self.pos: Tuple[int, int] = pos
-
         self.collectibles = collectibles if collectibles is not None else []
-
         self.maze.grid[self.pos[0]][self.pos[1]].contains_agent = True
         self.state: State = IdleState(self)
-
-        # Animation/speed settings
-        self.step_delay = 3  # moves every n frames, higher n = slower movement
-        self.frame_counter = 0
 
         # Visual settings
         self.size = maze.cell_size
         self.color = (255, 255, 0)
         self.radius = self.size // 2 - 2  # small padding inside the cell
+
+    def move(self, new_cell: Tuple[int, int]):
+        row, col = self.pos
+        self.maze.grid[row][col].contains_agent = False
+
+        # Move to chosen cell
+        self.pos = new_cell
+        self.maze.grid[self.pos[0]][self.pos[1]].contains_agent = True
 
     def set_state(self, new_state: State):
         self.state = new_state
@@ -267,12 +241,11 @@ class Agent(ABC):
 
     def draw(self, screen: pygame.Surface) -> None:
         r, c = self.pos
-
         center_x = c * self.size + self.size // 2
         center_y = r * self.size + self.size // 2
-
         pygame.draw.circle(screen, self.color, (center_x, center_y), self.radius)
 
+from states import IdleState, AvoidState
 
 class Player(Agent):
     def __init__(
@@ -286,39 +259,36 @@ class Player(Agent):
         self.color = (50, 50, 200)
         self.last_percept = None
         self.search_algo = search_algo
+        self.enemies_ref: List = []  # Reference to enemy list for MinimaxState
         self.set_state(self.search_algo(self))
 
-    def perceive(self, enemies, collectibles, danger_radius=1) -> Percept:
+    def perceive(self, enemies, collectibles, sight_range: int = 5) -> Percept:
+        """Detect enemies using line-of-sight."""
+        from util import line_of_sight
 
-        row, col = self.pos
+        visible_cells = line_of_sight(self.maze, self.pos, sight_range)
 
         visible_enemies = []
-
         if enemies:
-            visible_enemies = [
-                e.pos
-                for e in enemies
-                if abs(e.pos[0] - row) + abs(e.pos[1] - col) <= danger_radius
-            ]
+            visible_enemies = [e.pos for e in enemies if e.pos in visible_cells]
 
         remaining_collectibles = [c.pos for c in collectibles if not c.collected]
-
         self.last_percept = Percept(visible_enemies, remaining_collectibles)
-
         return self.last_percept
 
     def decide(self, percept):
-        # If enemies are nearby, switch to AvoidState
+        # If enemies are nearby, switch to avoid state for evasion
         if percept.enemies:
             if not isinstance(self.state, AvoidState):
                 self.set_state(AvoidState(self))
             return
 
-        # Otherwise search
+        # Otherwise search for collectibles
         if not isinstance(self.state, SearchState):
             self.set_state(self.search_algo(self))
 
     def run(self, enemies, collectibles):
+        self.enemies_ref = enemies  # Keep reference for MinimaxState
         curr_percept = self.perceive(enemies, collectibles)
         self.decide(curr_percept)
         self.state.run()
@@ -327,265 +297,4 @@ class Player(Agent):
 class Enemy(Agent):
     def __init__(self, maze, start=None):
         super().__init__(maze, start)
-        self.step_delay = 10
         self.color = (200, 50, 50)
-
-
-class IdleState(State):
-    """Agent does nothing"""
-
-    def run(self):
-        pass
-
-
-class WanderState(State):
-    """Randomly patrol agent through maze"""
-
-    def __init__(self, agent):
-        super().__init__(agent)
-
-    def run(self):
-        self.agent.frame_counter += 1
-        if self.agent.frame_counter < self.agent.step_delay:
-            return
-        self.agent.frame_counter = 0
-
-        neighbours = list(get_neighbours(self.agent.maze, *self.agent.pos))
-        if not neighbours:
-            return
-
-        new_pos = random.choice(neighbours)
-
-        r, c = self.agent.pos
-        self.agent.maze.grid[r][c].contains_agent = False
-
-        # Move agent
-        self.agent.pos = new_pos
-
-        # Set new cell
-        r, c = new_pos
-        self.agent.maze.grid[r][c].contains_agent = True
-
-
-class AvoidState(State):
-    """Move player agent to evade nearby enemies"""
-
-    def __init__(self, agent):
-        super().__init__(agent)
-
-    def run(self):
-        neighbours = list(get_neighbours(self.agent.maze, *self.agent.pos))
-        if not neighbours:
-            return
-
-        enemies = self.agent.last_percept.enemies
-
-        def safety_score(pos):
-            # Return the safest cell according to Manhattan distance (furthest manhattan distance from enemy)
-            return min(abs(pos[0] - row) + abs(pos[1] - col) for row, col in enemies)
-
-        best = max(neighbours, key=safety_score)
-
-        row, col = self.agent.pos
-        self.agent.maze.grid[row][col].contains_agent = False
-
-        # Move the agent to the safest neigbouring cell
-        self.agent.pos = best
-
-        row, col = best
-        self.agent.maze.grid[row][col].contains_agent = True
-
-
-class DFSState(SearchState):
-    """Depth-first graph search state"""
-
-    def __init__(self, agent: Agent):
-        super().__init__(agent)
-        self.stack: List[Tuple[int, int]] = [agent.pos]
-        self.visited: Set[Tuple[int, int]] = {agent.pos}
-
-    def expand_node(self) -> None:
-        if not self.stack:
-            return
-
-        current = self.stack.pop()
-        row, col = current
-        self.agent.maze.grid[row][col].visited = True  # Mark visited for drawing
-
-        if self.agent.maze.grid[row][col].contains_collectible == True:
-            self.construct_path(current)
-            return
-
-        for n in get_neighbours(self.agent.maze, *current):
-            if n in self.visited:
-                continue
-            self.visited.add(n)
-            self.parent[n] = current
-            self.stack.append(n)
-
-
-class BFSState(SearchState):
-    """Breadth-first graph search state"""
-
-    def __init__(self, agent: Agent):
-        super().__init__(agent)
-        self.queue: deque[Tuple[int, int]] = deque([self.agent.pos])
-        self.visited: Set[Tuple[int, int]] = {self.agent.pos}
-
-    def expand_node(self) -> None:
-        if not self.queue:
-            return
-
-        current = self.queue.popleft()
-
-        row, col = current
-        self.agent.maze.grid[row][col].visited = True  # Mark visited for drawing
-
-        if self.agent.maze.grid[row][col].contains_collectible:
-            self.construct_path(current)
-            return
-
-        for n in get_neighbours(self.agent.maze, *current):
-            if n in self.visited:
-                continue
-
-            self.visited.add(n)
-            self.parent[n] = current
-            self.queue.append(n)
-
-
-class UCSState(SearchState):
-    """Uniform-cost graph search state"""
-
-    def __init__(self, agent: Agent):
-        super().__init__(agent)
-        # Priority queue for UCS: (total_cost, position)
-        self.prio_queue: List[Tuple[int, Tuple[int, int]]] = []
-        heapq.heappush(self.prio_queue, (0, self.agent.pos))
-
-        # Maps each node to its cumulative path cost
-        self.total_cost: Dict[Tuple[int, int], int] = {self.agent.pos: 0}
-
-    def expand_node(self) -> None:
-        if not self.prio_queue:
-            return
-
-        cost, current = heapq.heappop(self.prio_queue)
-
-        row, col = current
-        self.agent.maze.grid[row][col].visited = True  # Mark visited for drawing
-
-        if self.agent.maze.grid[row][col].contains_collectible:
-            self.construct_path(current)
-            return
-
-        for n in get_neighbours(self.agent.maze, *current):
-            new_cost = cost + self.movement_cost(n)
-
-            # Check if the path to the neighbor is better than any previously found
-            if n not in self.total_cost or new_cost < self.total_cost[n]:
-                self.total_cost[n] = new_cost
-                self.parent[n] = current
-                heapq.heappush(self.prio_queue, (new_cost, n))
-
-
-class AStarState(SearchState):
-    """A* graph search state"""
-
-    def __init__(
-        self,
-        agent: Agent,
-        heuristic: str = "bfs_heuristic",
-    ):
-        super().__init__(agent)
-        self.prio_queue: list[tuple[int, tuple[int, int]]] = []
-        heapq.heappush(self.prio_queue, (0, self.agent.pos))
-
-        self.total_cost: dict[tuple[int, int], int] = {self.agent.pos: 0}  # g_cost
-        self.heuristic: Callable[[tuple[int, int]], int] = self.zero_heuristic
-
-        if heuristic == "manhattan":
-            self.heuristic = self.manhattan
-        elif heuristic == "weighted_manhattan":
-            self.heuristic = self.weighted_manhattan
-        elif heuristic == "bfs_heuristic":
-            self.heuristic = self.bfs_heuristic
-            self.distance_map = self.bfs_distance_map()
-        elif heuristic == "zero":
-            self.heuristic = self.zero_heuristic
-        else:
-            raise ValueError(f"Unknown heuristic: {heuristic}")
-
-    def expand_node(self) -> None:
-        if not self.prio_queue:
-            return
-
-        _, current = heapq.heappop(self.prio_queue)
-
-        row, col = current
-        self.agent.maze.grid[row][col].visited = True
-
-        if self.agent.maze.grid[row][col].contains_collectible:
-            self.construct_path(current)
-            return
-
-        for n in get_neighbours(self.agent.maze, *current):
-            new_g = self.total_cost[current] + self.movement_cost(n)
-
-            if n not in self.total_cost or new_g < self.total_cost[n]:
-                self.total_cost[n] = new_g
-                self.parent[n] = current
-
-                f = new_g + self.heuristic(n)
-                heapq.heappush(self.prio_queue, (f, n))
-
-
-class GreedyState(SearchState):
-    """Greedy (best-first) graph Search state"""
-
-    def __init__(
-        self,
-        agent: Agent,
-        heuristic: str = "bfs_heuristic",
-    ):
-        super().__init__(agent)
-        self.prio_queue: list[tuple[int, tuple[int, int]]] = []
-        heapq.heappush(self.prio_queue, (0, agent.pos))
-
-        self.visited: Set[Tuple[int, int]] = {agent.pos}
-        self.heuristic: Callable[[tuple[int, int]], int] = self.zero_heuristic
-
-        if heuristic == "manhattan":
-            self.heuristic = self.manhattan
-        elif heuristic == "weighted_manhattan":
-            self.heuristic = self.weighted_manhattan
-        elif heuristic == "bfs_heuristic":
-            self.heuristic = self.bfs_heuristic
-            self.distance_map = self.bfs_distance_map()
-        elif heuristic == "zero":
-            self.heuristic = self.zero_heuristic
-        else:
-            raise ValueError(f"Unknown heuristic: {heuristic}")
-
-    def expand_node(self) -> None:
-        if not self.prio_queue:
-            return
-
-        _, current = heapq.heappop(self.prio_queue)
-        row, col = current
-
-        self.agent.maze.grid[row][col].visited = True
-
-        if self.agent.maze.grid[row][col].contains_collectible:
-            self.construct_path(current)
-            return
-
-        for n in get_neighbours(self.agent.maze, *current):
-            if n in self.visited:
-                continue
-
-            self.visited.add(n)
-            self.parent[n] = current
-
-            h = self.heuristic(n)
-            heapq.heappush(self.prio_queue, (h, n))
