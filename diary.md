@@ -1,3 +1,7 @@
+# Week 26 (16/03/2026)
+- Worked on mostly on the report.
+- Final refinements and concluding experiments.
+
 # Week 25 (09/03/2026)
 - Completed fourth final deliverable:
     - Updated minimax to use BFS for distance of enemies as manhattan caused overestimation (since it doesn't take walls into account).
