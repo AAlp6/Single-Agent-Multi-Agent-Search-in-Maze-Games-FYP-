@@ -245,7 +245,9 @@ class Agent(ABC):
         center_y = r * self.size + self.size // 2
         pygame.draw.circle(screen, self.color, (center_x, center_y), self.radius)
 
+
 from states import IdleState, AvoidState
+
 
 class Player(Agent):
     def __init__(
@@ -277,6 +279,13 @@ class Player(Agent):
         return self.last_percept
 
     def decide(self, percept):
+        from states import MinimaxState
+
+        # Adversarial search algorithms (Minimax, AlphaBeta, Expectimax)
+        # use perfect knowledge qne they handle enemies via enemies_ref, so never switch away.
+        if isinstance(self.state, MinimaxState):
+            return
+
         # If enemies are nearby, switch to avoid state for evasion
         if percept.enemies:
             if not isinstance(self.state, AvoidState):

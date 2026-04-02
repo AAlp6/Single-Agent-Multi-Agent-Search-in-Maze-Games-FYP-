@@ -1,5 +1,5 @@
 from collections import deque
-from typing import Tuple, Generator, List, Set, Dict
+from typing import Tuple, Generator, List, Set, Dict, Optional
 
 
 def get_neighbours(maze, row: int, col: int) -> Generator:
@@ -48,10 +48,13 @@ def line_of_sight(
 
 
 def bfs_distance_map(
-    maze, sources: List[Tuple[int, int]]
+    maze,
+    sources: List[Tuple[int, int]],
+    blocked: Optional[Set[Tuple[int, int]]] = None,
 ) -> Dict[Tuple[int, int], int]:
     """Returns a dictionary mapping every reachable cell
-    to the distance from the nearest source."""
+    to the distance from the nearest source. 'blocked' cells are treated the same as walls, so BFS routes around them.
+    """
     queue: deque[Tuple[int, int]] = deque()
     dist: Dict[Tuple[int, int], int] = {}
 
@@ -63,7 +66,7 @@ def bfs_distance_map(
     while queue:
         current = queue.popleft()
         for n in get_neighbours(maze, *current):
-            if n not in dist:
+            if n not in dist and (blocked is None or n not in blocked):
                 dist[n] = dist[current] + 1
                 queue.append(n)
 

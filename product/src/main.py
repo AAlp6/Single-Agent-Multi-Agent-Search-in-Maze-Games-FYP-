@@ -11,9 +11,10 @@ from states import (
     GreedyState,
     IdleState,
     WanderState,
+    ChaseState,
     MinimaxState,
     AlphaBetaState,
-    ExpectimaxState
+    ExpectimaxState,
 )
 from collectible import Collectible
 
@@ -186,12 +187,13 @@ class Simulator(Scene):
             Collectible(maze) for _ in range(self.collectible_count)
         ]
 
-        self.player = Player(self.maze, ExpectimaxState, (1, 1), self.collectibles)
+        self.player = Player(self.maze, AlphaBetaState, (1, 1), self.collectibles)
 
         self.enemies = []
         for _ in range(self.enemy_count):
             enemy = Enemy(self.maze)
-            enemy.set_state(WanderState(enemy))
+            enemy.player_ref = self.player
+            enemy.set_state(ChaseState(enemy))
             self.enemies.append(enemy)
 
         if self.enemy_count >= 1:
@@ -213,9 +215,15 @@ class Simulator(Scene):
         if not self.player_alive:
             return
 
+        # If the player has already collected everything, finish
+        if self.player.state.finished:
+            return
+
         # Player turn
         if self.agent_index == 0:
             self.player.run(self.enemies, self.collectibles)
+            if self.player.state.finished:
+                return
 
         # Enemy turn(s)
         else:
