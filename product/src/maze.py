@@ -76,7 +76,28 @@ class Maze:
 
     def remove_walls(self, n: int) -> None:
         """Randomly removes a number of walls to create more passages/loops"""
-        walls = [cell for row in self.grid[1:-1] for cell in row[1:-1] if cell.is_wall]
+        walls = []
+        for row in self.grid[1:-1]:
+            for cell in row[1:-1]:
+                if not cell.is_wall:
+                    continue
+                # Check for passages on opposite sides to create a new cycle
+                r, c = cell.row, cell.col
+                connects_horizontal = (
+                    c - 1 >= 0
+                    and c + 1 < self.cols
+                    and not self.grid[r][c - 1].is_wall
+                    and not self.grid[r][c + 1].is_wall
+                )
+                connects_vertical = (
+                    r - 1 >= 0
+                    and r + 1 < self.rows
+                    and not self.grid[r - 1][c].is_wall
+                    and not self.grid[r + 1][c].is_wall
+                )
+
+                if connects_horizontal or connects_vertical:
+                    walls.append(cell)
 
         random.shuffle(walls)
 

@@ -261,6 +261,13 @@ class Simulator(Scene):
         for enemy in self.enemies:
             enemy.draw(self.screen)
 
+        # Exit when all collected
+        if self.player.state.finished:
+            print("All collectibles collected! Ending game.")
+            pygame.time.wait(1000)
+            self.manager.set_scene(Menu(self.screen, self.manager))
+            return
+            
         # Return to menu if player was caught
         if not self.player_alive:
             print("Player was caught by an enemy! Ending game.")
@@ -268,12 +275,6 @@ class Simulator(Scene):
             pygame.time.wait(1000)
             self.manager.set_scene(Menu(self.screen, self.manager))
             return
-
-        # Exit when all collected
-        if self.player.state.finished:
-            print("All collectibles collected! Ending game.")
-            pygame.time.wait(1000)
-            self.manager.set_scene(Menu(self.screen, self.manager))
 
         # Keyboard events
         keys = pygame.key.get_pressed()
