@@ -1,8 +1,10 @@
-# Week 26 (16/03/2026)
+# Week 26 & 27 (Beginning 16/03/2026)
 - Worked on mostly on the report.
 - Final refinements and concluding experiments.
+- Wrote professional issues report.
+- Produced project video.
 
-# Week 25 (09/03/2026)
+# Week 25 (Beginning 09/03/2026)
 - Completed fourth final deliverable:
     - Updated minimax to use BFS for distance of enemies as manhattan caused overestimation (since it doesn't take walls into account).
     - Takes visible enemies into account (LOS is applied once at the root and inside the tree all known enemies persist for the full search depth. 
