@@ -50,6 +50,9 @@ class SearchState(State):
 
     def remaining_positions(self) -> list[Collectible]:
         return [c.pos for c in self.collectibles if not c.collected]
+    
+    def remaining(self) -> list[Collectible]:
+        return [c for c in self.collectibles if not c.collected]
 
     def all_collected(self) -> bool:
         return all(c.collected for c in self.collectibles)
