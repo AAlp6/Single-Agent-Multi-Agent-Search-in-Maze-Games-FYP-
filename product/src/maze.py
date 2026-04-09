@@ -82,18 +82,18 @@ class Maze:
                 if not cell.is_wall:
                     continue
                 # Check for passages on opposite sides to create a new cycle
-                r, c = cell.row, cell.col
+                row, col = cell.row, cell.col
                 connects_horizontal = (
-                    c - 1 >= 0
-                    and c + 1 < self.cols
-                    and not self.grid[r][c - 1].is_wall
-                    and not self.grid[r][c + 1].is_wall
+                    col - 1 >= 0
+                    and col + 1 < self.cols
+                    and not self.grid[row][col - 1].is_wall
+                    and not self.grid[row][col + 1].is_wall
                 )
                 connects_vertical = (
-                    r - 1 >= 0
-                    and r + 1 < self.rows
-                    and not self.grid[r - 1][c].is_wall
-                    and not self.grid[r + 1][c].is_wall
+                    row - 1 >= 0
+                    and row + 1 < self.rows
+                    and not self.grid[row - 1][col].is_wall
+                    and not self.grid[row + 1][col].is_wall
                 )
 
                 if connects_horizontal or connects_vertical:

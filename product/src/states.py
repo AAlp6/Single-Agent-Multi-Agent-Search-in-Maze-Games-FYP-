@@ -25,9 +25,9 @@ class WanderState(State):
         self._path_index: int = 0
         self._idling: bool = False
         self._idle_until: float = 0.0
-        self._generate_path()
+        self.generate_path()
 
-    def _generate_path(self) -> None:
+    def generate_path(self) -> None:
         """Build a random walk of up to path_length steps from current position."""
         path = []
         pos = self.agent.pos
@@ -51,7 +51,7 @@ class WanderState(State):
     def run(self) -> None:
         if self._idling:
             if time.perf_counter() >= self._idle_until:
-                self._generate_path()
+                self.generate_path()
             return
 
         if self._path_index >= len(self._path):
@@ -284,8 +284,8 @@ class MinimaxState(SearchState):
                 min_enemy_dist = self.enemy_map.get(player_pos, 999)
             else:
                 min_enemy_dist = min(
-                    abs(player_pos[0] - r) + abs(player_pos[1] - c)
-                    for r, c in enemy_pos_list
+                    abs(player_pos[0] - row) + abs(player_pos[1] - col)
+                    for row, col in enemy_pos_list
                 )
 
             if min_enemy_dist == 0:
@@ -339,7 +339,6 @@ class MinimaxState(SearchState):
             return max_eval
 
         else:
-            # Enemies' turn (minimise, but only visible enemies act)
             if not enemy_positions:
                 return self.minimax(player_pos, [], depth - 1, True)
 

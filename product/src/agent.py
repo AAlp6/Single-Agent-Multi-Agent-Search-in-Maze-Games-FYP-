@@ -50,7 +50,7 @@ class SearchState(State):
 
     def remaining_positions(self) -> list[Collectible]:
         return [c.pos for c in self.collectibles if not c.collected]
-    
+
     def remaining(self) -> list[Collectible]:
         return [c for c in self.collectibles if not c.collected]
 
@@ -146,19 +146,6 @@ class SearchState(State):
             for goal_row, goal_col in (c.pos for c in remaining)
         )
 
-    def weighted_manhattan(self, pos: tuple[int, int]) -> int:
-        remaining = self.remaining()
-        if not remaining:
-            return 0
-
-        row, col = pos
-        min_cost = self.agent.maze.min_cost  # computed once
-
-        return min(
-            (abs(row - goal_row) + abs(col - goal_col)) * min_cost
-            for goal_row, goal_col in (c.pos for c in remaining)
-        )
-
     def bfs_heuristic(self, pos: tuple[int, int]) -> int:
         return self.distance_map.get(pos, float("inf"))
 
@@ -176,8 +163,8 @@ class SearchState(State):
         self.path_index = 0
 
         # Set final path for drawing
-        for r, c in path:
-            self.agent.maze.grid[r][c].in_final_path = True
+        for row, col in path:
+            self.agent.maze.grid[row][col].in_final_path = True
 
         elapsed = time.perf_counter() - self.start_time
 
@@ -185,7 +172,7 @@ class SearchState(State):
             1 for row in self.agent.maze.grid for cell in row if cell.visited
         )
 
-        total_cost = sum(self.agent.maze.grid[r][c].cost for r, c in self.path)
+        total_cost = sum(self.agent.maze.grid[row][col].cost for row, col in self.path)
 
         print(
             f"Search state: {self.__class__.__name__}\n"
@@ -243,9 +230,9 @@ class Agent(ABC):
         self.state.run()
 
     def draw(self, screen: pygame.Surface) -> None:
-        r, c = self.pos
-        center_x = c * self.size + self.size // 2
-        center_y = r * self.size + self.size // 2
+        row, col = self.pos
+        center_x = col * self.size + self.size // 2
+        center_y = row * self.size + self.size // 2
         pygame.draw.circle(screen, self.color, (center_x, center_y), self.radius)
 
 
