@@ -48,7 +48,7 @@ class SearchState(State):
         """Performs the node expansion step"""
         pass
 
-    def remaining_positions(self) -> list[Collectible]:
+    def remaining_positions(self) -> list[Tuple[int, int]]:
         return [c.pos for c in self.collectibles if not c.collected]
 
     def remaining(self) -> list[Collectible]:

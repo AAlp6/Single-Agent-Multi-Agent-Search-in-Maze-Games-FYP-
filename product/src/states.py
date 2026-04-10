@@ -41,6 +41,8 @@ class WanderState(State):
                     get_neighbours(self.agent.maze, *pos)
                 )  # allow revisit if stuck
 
+            if not neighbours:
+                break
             pos = random.choice(neighbours)
             visited.add(pos)
             path.append(pos)
@@ -75,12 +77,14 @@ class AvoidState(State):
             return
 
         enemies = self.agent.last_percept.enemies
+        if not enemies:
+            return
 
         def safety_score(pos):
             # Return the safest cell according to Manhattan distance (furthest manhattan distance from enemy)
             return min(abs(pos[0] - row) + abs(pos[1] - col) for row, col in enemies)
 
-        # Move the agent to the safest neigbouring cell
+        # Move the agent to the safest neighbouring cell
         best_cell = max(neighbours, key=safety_score)
         self.agent.move(best_cell)
 
@@ -589,7 +593,7 @@ class DFSState(SearchState):
         row, col = current
         self.agent.maze.grid[row][col].visited = True  # Mark visited for drawing
 
-        if self.agent.maze.grid[row][col].contains_collectible == True:
+        if self.agent.maze.grid[row][col].contains_collectible:
             self.construct_path(current)
             return
 
@@ -683,8 +687,6 @@ class AStarState(SearchState):
 
         if heuristic == "manhattan":
             self.heuristic = self.manhattan
-        elif heuristic == "weighted_manhattan":
-            self.heuristic = self.weighted_manhattan
         elif heuristic == "bfs_heuristic":
             self.heuristic = self.bfs_heuristic
             self.distance_map = bfs_distance_map(
@@ -736,8 +738,6 @@ class GreedyState(SearchState):
 
         if heuristic == "manhattan":
             self.heuristic = self.manhattan
-        elif heuristic == "weighted_manhattan":
-            self.heuristic = self.weighted_manhattan
         elif heuristic == "bfs_heuristic":
             self.heuristic = self.bfs_heuristic
             self.distance_map = bfs_distance_map(

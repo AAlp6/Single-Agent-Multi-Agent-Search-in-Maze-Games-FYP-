@@ -9,7 +9,6 @@ from states import (
     UCSState,
     AStarState,
     GreedyState,
-    IdleState,
     WanderState,
     ChaseState,
     MinimaxState,
@@ -625,8 +624,8 @@ class Simulator(Scene):
             enemy.set_state(enemy_state_class(enemy))
             self.enemies.append(enemy)
 
-        if self.enemy_count >= 1:
-            self.turn_delay /= self.enemy_count
+        if self.enemy_count > 0:
+            self.turn_delay /= (1 + self.enemy_count)
 
         self.hud_surface = pygame.Surface((WIDTH, 45), pygame.SRCALPHA)
 
@@ -808,7 +807,7 @@ def main() -> None:
     class EmptyScene(Scene):
         """Dummy scene."""
 
-        def run(self) -> None:
+        def run(self, deltaTime: float = 0) -> None:
             pass
 
     manager = SceneManager(EmptyScene())

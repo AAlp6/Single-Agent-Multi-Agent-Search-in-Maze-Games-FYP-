@@ -41,7 +41,6 @@ class Maze:
         self.rows: int = rows
         self.cols: int = cols
         self.cell_size: int = cell_size
-        self.min_cost: int = 1
 
         # Grid of Cell objects
         self.grid: List[List[Cell]] = [
@@ -121,10 +120,6 @@ class Maze:
 
         for cell in free_cells[slow_cells : slow_cells + v_slow_cells]:
             cell.cost = v_slow_cost
-
-        self.min_cost = min(
-            cell.cost for row in self.grid for cell in row if not cell.is_wall
-        )
 
     def tint_color(self, base, tint, alpha):
         """Tint the colour of the cell"""

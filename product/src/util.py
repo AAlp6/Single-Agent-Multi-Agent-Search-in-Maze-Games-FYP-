@@ -3,7 +3,7 @@ from typing import Tuple, Generator, List, Set, Dict, Optional
 
 
 def get_neighbours(maze, row: int, col: int) -> Generator:
-    """Returns neighbours that are two cells away"""
+    """Returns adjacent non-wall cells in the 4 cardinal directions"""
 
     vectors: List[Tuple[int, int]] = [(1, 0), (-1, 0), (0, 1), (0, -1)]
     for row_dir, col_dir in vectors:
