@@ -1,8 +1,20 @@
-# Week 26 & 27 (Beginning 16/03/2026)
-- Worked on mostly on the report.
-- Final refinements and concluding experiments.
+# Week 26, 27 & 28 (Beginning 16/03/2026)
+- Concluded experiments for informed, uninformed and adversarial searches.
+- Final code refinements:
+    - Enemies in Minimax and Alphabeta chase the player directly and modification to bfs distance maps help with replanning if an enemy blocks the path to an objective. Modifcation to objective collection allows the objectives to be collected without having to stop for a turn.
+    - Improved remove_walls functon to target removal of walls which would create more cycles.
+    - Changed adversarial searches to use perfect information (from previously incorrect lineof-sight implementations)
+    - Slight refactoring (e.g. removal of dead code).
 - Wrote professional issues report.
 - Produced project video.
+- Updated UML diagram.
+- Included the unit tests in the codebase.
+- Refined the UI:
+    - Simulation parameters can be configured without changing code (e.g. number of enemies, collectibles, search algorithm, seed)
+    - Selection from presets (e.g. objective in four corners
+    - Created an overlay at the bottom while the simulation is running (displaying turn number, objectives collected etc.) 
+    - Created are results screen at the end, displaying stats (e.g. how many turns survived).  
+
 
 # Week 25 (Beginning 09/03/2026)
 - Completed fourth final deliverable:
