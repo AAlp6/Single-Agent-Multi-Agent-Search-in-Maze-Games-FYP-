@@ -193,7 +193,7 @@ The player agent should navigate to the single collectible using depth-first sea
 
 ## Deliverable Tags
 
-The deliverables have been tagged in Git at the stage of their completion:
+The deliverables have been tagged at the stage of their completion:
 
 - **ed.1** = Early Deliverable 1
 - **ed.2** = Early Deliverable 2 (old, ke)
